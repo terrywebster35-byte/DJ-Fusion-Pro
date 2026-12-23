@@ -29,14 +29,15 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private object FusionStyle {
-    const val BG = 0xFF080B12.toInt()
-    const val PANEL = 0xFF141A25.toInt()
-    const val PANEL2 = 0xFF1C2533.toInt()
-    const val LINE = 0xFF303B4D.toInt()
-    const val TEXT = 0xFFF3F6FC.toInt()
-    const val MUTED = 0xFF8D9AAF.toInt()
-    const val CYAN = 0xFF16D6D0.toInt()
-    const val ORANGE = 0xFFFFA64D.toInt()
+    // Restrained charcoal / brushed-metal palette with muted deck accents.
+    const val BG = 0xFF090B0E.toInt()
+    const val PANEL = 0xFF15181C.toInt()
+    const val PANEL2 = 0xFF20252A.toInt()
+    const val LINE = 0xFF3A4148.toInt()
+    const val TEXT = 0xFFE5E8EB.toInt()
+    const val MUTED = 0xFF92999F.toInt()
+    const val CYAN = 0xFF5799A5.toInt()
+    const val ORANGE = 0xFFB47B55.toInt()
 }
 
 class MainActivity : Activity() {
@@ -531,13 +532,13 @@ class MainActivity : Activity() {
         val loadButton = roundTransportButton("LOAD TRACK", FusionStyle.CYAN) { selectAudio(deck) }
         primaryTransport.addView(loadButton,
             LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), dp(6), dp(3), 0) })
-        val playButton = roundTransportButton("▶  PLAY / PAUSE", if (deck == 0) 0xFF16B85B.toInt() else 0xFF21A1E8.toInt()) { toggle(deck) }
+        val playButton = roundTransportButton("▶  PLAY / PAUSE", if (deck == 0) 0xFF477D5A.toInt() else 0xFF4C7894.toInt()) { toggle(deck) }
         primaryTransport.addView(playButton,
             LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(6), dp(2), 0) })
         panel.addView(primaryTransport, full())
 
         val syncTransport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        syncTransport.addView(roundTransportButton("SYNC", if (deck == 0) 0xFFFFB02E.toInt() else 0xFFB56BFF.toInt()) { syncDeck(deck) },
+        syncTransport.addView(roundTransportButton("SYNC", if (deck == 0) 0xFF9B8050.toInt() else 0xFF78658F.toInt()) { syncDeck(deck) },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(2), dp(4), dp(3), 0) })
         syncTransport.addView(roundTransportButton(if (masterDeck == deck) "★ MASTER" else "SET MASTER", FusionStyle.PANEL2) { setMasterDeck(deck); buildInterface() },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(3), dp(4), dp(2), 0) })
@@ -603,7 +604,7 @@ class MainActivity : Activity() {
         }, full())
         val loopPads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(1, 2, 4, 8).forEach { beats ->
-            loopPads.addView(roundTransportButton("${beats} BEAT", if (deck == 0) 0xFF087F8C.toInt() else 0xFF9A531B.toInt()) {
+            loopPads.addView(roundTransportButton("${beats} BEAT", if (deck == 0) 0xFF426F76.toInt() else 0xFF805D43.toInt()) {
                 val player = players[deck]
                 if (player == null) {
                     status[deck]?.text = "LOAD A TRACK FIRST"
@@ -626,20 +627,20 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, dp(2))
         }, full())
         val fxPads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fxPads.addView(roundTransportButton("BASS FX", 0xFFB34BDB.toInt()) {
+        fxPads.addView(roundTransportButton("BASS FX", 0xFF765D7D.toInt()) {
             toggleBass(deck)
             status[deck]?.text = if (bassOn[deck]) "BASS FX ON" else "BASS FX OFF"
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-        fxPads.addView(roundTransportButton("REVERB", 0xFF2878C7.toInt()) {
+        fxPads.addView(roundTransportButton("REVERB", 0xFF526F88.toInt()) {
             toggleReverb(deck)
             status[deck]?.text = if (reverbOn[deck]) "REVERB ON" else "REVERB OFF"
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-        fxPads.addView(roundTransportButton("KEY LOCK", 0xFF477C55.toInt()) {
+        fxPads.addView(roundTransportButton("KEY LOCK", 0xFF526D59.toInt()) {
             keyLock[deck] = !keyLock[deck]
             applyPitch(deck)
             status[deck]?.text = if (keyLock[deck]) "KEY LOCK ON" else "KEY LOCK OFF"
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-        fxPads.addView(roundTransportButton("RESET", 0xFF586477.toInt()) {
+        fxPads.addView(roundTransportButton("RESET", 0xFF626970.toInt()) {
             pitchBars[deck]?.progress = 80
             applyPitch(deck)
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
