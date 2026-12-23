@@ -17,7 +17,7 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
         }
-        desktopMain.dependencies { implementation(compose.desktop.currentOs) }
+        val desktopMain by getting { dependencies { implementation(compose.desktop.currentOs) } }
         commonTest.dependencies { implementation(kotlin("test")) }
     }
 }
