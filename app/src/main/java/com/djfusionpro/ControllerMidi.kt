@@ -53,7 +53,7 @@ class ControllerMidi(context: Context, private val listener: Listener) : Closeab
         manager?.openDevice(info, { device ->
             if (device == null) return@openDevice
             if (opened.containsKey(info.id)) { device.close(); return@openDevice }
-            val ports = mutableListOf<android.media.midi.MidiInputPort>()
+            val ports = mutableListOf<MidiOutputPort>()
             outputPorts.forEach { portInfo ->
                 val port = device.openOutputPort(portInfo.portNumber) ?: return@forEach
                 ports.add(port)
