@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="512dp"
+    android:height="512dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#080B12" android:pathData="M64,8 L448,8 Q504,8 504,64 L504,448 Q504,504 448,504 L64,504 Q8,504 8,448 L8,64 Q8,8 64,8 Z"/>
+    <path android:fillColor="#101A2B" android:strokeColor="#16D6D0" android:strokeWidth="10" android:pathData="M64,18 L448,18 Q494,18 494,64 L494,448 Q494,494 448,494 L64,494 Q18,494 18,448 L18,64 Q18,18 64,18 Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#16D6D0" android:strokeWidth="24" android:strokeLineCap="round" android:pathData="M118,260 L118,218 C118,108 394,108 394,218 L394,260"/>
+    <path android:fillColor="#1C2533" android:strokeColor="#A44DFF" android:strokeWidth="12" android:pathData="M98,234 Q98,214 118,214 L150,214 Q170,214 170,234 L170,330 Q170,350 150,350 L118,350 Q98,350 98,330 Z"/>
+    <path android:fillColor="#1C2533" android:strokeColor="#FF4BC8" android:strokeWidth="12" android:pathData="M342,234 Q342,214 362,214 L394,214 Q414,214 414,234 L414,330 Q414,350 394,350 L362,350 Q342,350 342,330 Z"/>
+    <path android:fillColor="#16D6D0" android:pathData="M195,184 L209,184 L209,214 L195,214 Z M224,164 L238,164 L238,214 L224,214 Z M253,144 L267,144 L267,214 L253,214 Z"/>
+    <path android:fillColor="#A44DFF" android:pathData="M282,164 L296,164 L296,214 L282,214 Z M311,184 L325,184 L325,214 L311,214 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M120,382 L392,382 L392,390 L120,390 Z"/>
+    <path android:fillColor="#16D6D0" android:pathData="M132,408 L380,408 L380,454 L132,454 Z"/>
+    <path android:fillColor="#080B12" android:pathData="M147,416 L365,416 L365,446 L147,446 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M168,422 L181,422 L181,440 L168,440 Z M190,422 L203,422 L203,440 L190,440 Z M212,422 L225,422 L225,440 L212,440 Z M234,422 L247,422 L247,440 L234,440 Z M256,422 L269,422 L269,440 L256,440 Z M278,422 L291,422 L291,440 L278,440 Z M300,422 L313,422 L313,440 L300,440 Z M322,422 L335,422 L335,440 L322,440 Z"/>
+</vector>
