@@ -42,6 +42,13 @@ private object FusionStyle {
 class MainActivity : Activity() {
     private val players = arrayOfNulls<MediaPlayer>(2)
     private val pendingPlayers = arrayOfNulls<MediaPlayer>(2)
+
+    private val vocalPlayers = arrayOfNulls<MediaPlayer>(2)
+    private val loadedUris = arrayOfNulls<Uri>(2)
+    private val stemReady = booleanArrayOf(false, false)
+    private val vocalEnabled = booleanArrayOf(true, true)
+    private val instrumentalEnabled = booleanArrayOf(true, true)
+    private val stemStatus = arrayOfNulls<TextView>(2)
     private val labels = arrayOfNulls<TextView>(2)
     private val status = arrayOfNulls<TextView>(2)
     private val volumes = floatArrayOf(1f, 1f)
@@ -478,6 +485,24 @@ class MainActivity : Activity() {
         actions.addView(actionButton("DECK B FX", FusionStyle.ORANGE) { toggleBass(1) },
             LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), dp(7), dp(2), 0) })
         panel.addView(actions, full())
+
+        panel.addView(text("VOCAL / INSTRUMENTAL SEPARATION", 11f, FusionStyle.TEXT, true), margin(0, 12, 0, 3))
+        panel.addView(text("AI processing runs on this device. First use downloads the separation model.", 9f, FusionStyle.MUTED), full())
+        val stemRows = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (deck in 0..1) {
+            val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
+            val name = if (deck == 0) "A" else "B"
+            val col = column()
+            col.addView(actionButton("SEPARATE " + name, accent) { separateDeck(deck) }, full())
+            col.addView(actionButton("TOGGLE VOCALS", FusionStyle.PANEL2) { vocalEnabled[deck] = !vocalEnabled[deck]; applyMix(); buildInterface() }, margin(0, 4, 0, 0))
+            col.addView(actionButton("TOGGLE INSTRUMENTAL", FusionStyle.PANEL2) { instrumentalEnabled[deck] = !instrumentalEnabled[deck]; applyMix(); buildInterface() }, margin(0, 4, 0, 0))
+            stemRows.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(5), dp(3), 0) })
+        }
+        panel.addView(stemRows, full())
+        stemStatus[0] = text("DECK A: ORIGINAL TRACK", 9f, FusionStyle.MUTED)
+        stemStatus[1] = text("DECK B: ORIGINAL TRACK", 9f, FusionStyle.MUTED)
+        panel.addView(stemStatus[0], margin(0, 5, 0, 0))
+        panel.addView(stemStatus[1], margin(0, 2, 0, 0))
         return panel
     }
 
