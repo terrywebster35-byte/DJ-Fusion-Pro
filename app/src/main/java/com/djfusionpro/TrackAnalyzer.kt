@@ -13,7 +13,8 @@ object TrackAnalyzer {
     fun analyze(context: Context, uri: Uri): TrackAnalysis {
         val samples = decode(context, uri)
         if (samples.size < 11025 * 8) return TrackAnalysis(null, null, buildWaveform(samples))
-        return TrackAnalysis(detectBpm(samples), detectKey(samples), buildWaveform(samples))
+        val analysisSamples = if (samples.size > 11025 * 60) samples.copyOfRange(0, 11025 * 60) else samples
+        return TrackAnalysis(detectBpm(analysisSamples), detectKey(analysisSamples), buildWaveform(samples))
     }
 
     private fun decode(context: Context, uri: Uri): FloatArray {
@@ -45,7 +46,8 @@ object TrackAnalyzer {
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
             var outputRate = sourceRate
             var totalFrames = 0
-            while (!outputDone && totalFrames < sourceRate * 60) {
+            val maxFrames = sourceRate * 60 * 20
+            while (!outputDone && totalFrames < maxFrames) {
                 if (!inputDone) {
                     val index = codec.dequeueInputBuffer(10000)
                     if (index >= 0) {
@@ -70,7 +72,7 @@ object TrackAnalyzer {
                         buffer.position(info.offset)
                         buffer.limit(info.offset + info.size)
                         val pcm = buffer.slice().order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                        while (pcm.remaining() >= channels && totalFrames < outputRate * 60) {
+                        while (pcm.remaining() >= channels && totalFrames < maxFrames) {
                             var sum = 0f
                             repeat(channels) { sum += pcm.get().toFloat() / 32768f }
                             val mono = sum / channels
