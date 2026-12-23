@@ -186,21 +186,17 @@ class MainActivity : Activity() {
         waveRow.addView(overlay, LinearLayout.LayoutParams(-1, dp(92)).apply { topMargin = dp(3) })
         page.addView(waveRow, margin(0, 5, 0, 5))
 
-        // Deck A / central mixer / Deck B, matching the reference's main working area.
+        // Two full decks with a compact shared utility cluster — no traditional centre mixer.
         val performance = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.TOP
         }
-        performance.addView(sideControlPanel(0),
-            LinearLayout.LayoutParams(0, -2, 0.42f).apply { setMargins(0, 0, dp(3), 0) })
         performance.addView(deckPanel(0),
-            LinearLayout.LayoutParams(0, -2, 1.08f).apply { setMargins(dp(2), 0, dp(3), 0) })
+            LinearLayout.LayoutParams(0, -2, 1.62f).apply { setMargins(0, 0, dp(4), 0) })
         performance.addView(mixerPanel(),
-            LinearLayout.LayoutParams(0, -2, 0.78f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            LinearLayout.LayoutParams(0, -2, 0.62f).apply { setMargins(dp(2), 0, dp(2), 0) })
         performance.addView(deckPanel(1),
-            LinearLayout.LayoutParams(0, -2, 1.08f).apply { setMargins(dp(3), 0, dp(2), 0) })
-        performance.addView(sideControlPanel(1),
-            LinearLayout.LayoutParams(0, -2, 0.42f).apply { setMargins(dp(3), 0, 0, 0) })
+            LinearLayout.LayoutParams(0, -2, 1.62f).apply { setMargins(dp(4), 0, 0, 0) })
         page.addView(performance, full())
 
         // Browser / playlist is deliberately placed beneath the decks.
@@ -508,6 +504,30 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {}
             }
         }, LinearLayout.LayoutParams(dp(132), dp(132)))
+        val eqControls = column().apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(3), 0, dp(3), 0)
+        }
+        eqControls.addView(text("EQ", 8f, accent, true).apply { gravity = Gravity.CENTER }, full())
+        val eqRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf("TREBLE", "MID", "BASS").forEachIndexed { band, label ->
+            val item = column().apply { gravity = Gravity.CENTER }
+            item.addView(text(label, 6f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
+            item.addView(VerticalEqFaderView(this, accent, 50) { value ->
+                setEqBand(deck, 2 - band, ((value - 50) * 30).coerceIn(-1500, 1500))
+            }, LinearLayout.LayoutParams(dp(22), dp(94)).apply {
+                gravity = Gravity.CENTER
+                topMargin = dp(3)
+            })
+            eqRow.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        eqControls.addView(eqRow, full())
+        controls.addView(eqControls, LinearLayout.LayoutParams(dp(94), -2).apply {
+            setMargins(dp(5), 0, dp(3), 0)
+        })
         if (deck == 1) controls.addView(pitchControlView(deck),
             LinearLayout.LayoutParams(dp(42), dp(142)).apply { setMargins(dp(5), 0, 0, 0) })
         val right = column().apply { setPadding(dp(8), 0, 0, 0) }
@@ -810,52 +830,16 @@ class MainActivity : Activity() {
     }
 
     private fun mixerPanel(): View {
+        // Shared utility cluster only: FX amount and a deck-selectable track-search jog.
         val panel = column().apply {
-            setPadding(dp(7), dp(9), dp(7), dp(9))
-            setBackgroundColor(FusionStyle.PANEL2)
-        }
-        panel.addView(text("MIXER", 11f, FusionStyle.TEXT, true).apply { gravity = Gravity.CENTER }, full())
-
-        // Vertical three-band EQ for each deck, retaining the existing equalizer engine.
-        for (deck in 0..1) {
-            val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
-            val strip = column().apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(4), dp(5), dp(4), dp(5))
-                setBackgroundColor(FusionStyle.PANEL)
-            }
-            strip.addView(text(if (deck == 0) "DECK A EQ" else "DECK B EQ", 8f, accent, true).apply {
-                gravity = Gravity.CENTER
-            }, full())
-            val eqRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            listOf("TREBLE", "MID", "BASS").forEachIndexed { band, label ->
-                val control = column().apply { gravity = Gravity.CENTER }
-                control.addView(text(label, 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
-                control.addView(VerticalEqFaderView(this, accent, 50) { value ->
-                    setEqBand(deck, 2 - band, ((value - 50) * 30).coerceIn(-1500, 1500))
-                }, LinearLayout.LayoutParams(dp(30), dp(78)).apply {
-                    gravity = Gravity.CENTER
-                    topMargin = dp(3)
-                })
-                eqRow.addView(control, LinearLayout.LayoutParams(0, -2, 1f))
-            }
-            strip.addView(eqRow, full())
-            panel.addView(strip, margin(0, 5, 0, 2))
-        }
-
-        // Central FX control and track-search jog with deck selectors either side.
-        val fxRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(3), dp(7), dp(3), dp(7))
+            setPadding(dp(5), dp(12), dp(5), dp(12))
             setBackgroundColor(FusionStyle.PANEL)
         }
-        val fxControl = column().apply { gravity = Gravity.CENTER }
-        fxControl.addView(text("FX", 8f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
-        fxControl.addView(RotaryEqKnobView(this, 0xFFB36BE8.toInt(), 0) { value ->
+        panel.addView(text("FX", 8f, FusionStyle.MUTED, true).apply {
+            gravity = Gravity.CENTER
+        }, full())
+        panel.addView(RotaryEqKnobView(this, 0xFFB36BE8.toInt(), 0) { value ->
             val deck = masterDeck.coerceIn(0, 1)
             try {
                 bassEffects[deck]?.setStrength((value * 10).toShort())
@@ -864,36 +848,40 @@ class MainActivity : Activity() {
                 reverbEffects[deck]?.enabled = value >= 70
                 reverbOn[deck] = value >= 70
             } catch (_: Exception) {}
-        }, LinearLayout.LayoutParams(dp(54), dp(54)).apply { gravity = Gravity.CENTER; topMargin = dp(2) })
-        fxRow.addView(fxControl, LinearLayout.LayoutParams(0, -2, 1f))
-
+        }, LinearLayout.LayoutParams(dp(54), dp(54)).apply {
+            gravity = Gravity.CENTER
+            topMargin = dp(3)
+            bottomMargin = dp(12)
+        })
         var searchDeck = 0
-        val searchControl = column().apply { gravity = Gravity.CENTER }
-        searchControl.addView(text("TRACK SEARCH", 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
-        searchControl.addView(JogWheelView(this, FusionStyle.TEXT) { delta ->
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        searchRow.addView(actionButton("A", FusionStyle.CYAN) {
+            searchDeck = 0
+            masterDeck = 0
+        }, LinearLayout.LayoutParams(dp(34), dp(38)).apply { setMargins(0, 0, dp(2), 0) })
+        searchRow.addView(JogWheelView(this, FusionStyle.TEXT) { delta ->
             try {
                 val player = players[searchDeck]
                 if (player != null && player.duration > 0) {
                     player.seekTo((player.currentPosition + delta.toInt()).coerceIn(0, player.duration))
                 }
             } catch (_: Exception) {}
-        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.CENTER; topMargin = dp(2) })
-        fxRow.addView(searchControl, LinearLayout.LayoutParams(0, -2, 1f))
-
-        val selectors = column().apply { gravity = Gravity.CENTER }
-        selectors.addView(actionButton("A", FusionStyle.CYAN) {
-            searchDeck = 0
-            masterDeck = 0
-        }, LinearLayout.LayoutParams(dp(38), dp(36)).apply { bottomMargin = dp(5) })
-        selectors.addView(actionButton("B", FusionStyle.ORANGE) {
+        }, LinearLayout.LayoutParams(dp(58), dp(58)))
+        searchRow.addView(actionButton("B", FusionStyle.ORANGE) {
             searchDeck = 1
             masterDeck = 1
-        }, LinearLayout.LayoutParams(dp(38), dp(36)))
-        fxRow.addView(selectors, LinearLayout.LayoutParams(0, -2, 1f))
-        panel.addView(fxRow, margin(0, 5, 0, 0))
-
-        panel.addView(crossfaderPanel(), margin(0, 6, 0, 0))
-        panel.addView(actionButton("AUTO MIX", FusionStyle.CYAN) { startAutoMix() }, margin(0, 6, 0, 0))
+        }, LinearLayout.LayoutParams(dp(34), dp(38)).apply { setMargins(dp(2), 0, 0, 0) })
+        panel.addView(searchRow, full())
+        panel.addView(text("TRACK SEARCH", 7f, FusionStyle.MUTED, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(8))
+        }, full())
+        panel.addView(actionButton("AUTO MIX", FusionStyle.CYAN) {
+            startAutoMix()
+        }, margin(0, 5, 0, 0))
         return panel
     }
 
