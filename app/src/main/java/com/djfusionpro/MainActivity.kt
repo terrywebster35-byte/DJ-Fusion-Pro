@@ -321,6 +321,20 @@ class MainActivity : Activity() {
         }
         panel.addView(pitchBars[deck], full())
 
+        panel.addView(text("STEMS  •  VOCALS / INSTRUMENTAL", 9f, FusionStyle.MUTED, true).apply {
+            setPadding(0, dp(9), 0, dp(2))
+        }, full())
+        panel.addView(text("True stem separation is being added to the audio engine. These controls are shown as a planned feature and are not active yet.", 8f, FusionStyle.MUTED), full())
+        val stemRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        stemRow.addView(actionButton("VOCALS  •  NEXT", FusionStyle.PANEL2) {}, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            setMargins(dp(2), dp(4), dp(2), 0)
+        }.also { })
+        stemRow.addView(actionButton("INSTRUMENTAL  •  NEXT", FusionStyle.PANEL2) {}, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            setMargins(dp(2), dp(4), dp(2), 0)
+        })
+        for (i in 0 until stemRow.childCount) stemRow.getChildAt(i).isEnabled = false
+        panel.addView(stemRow, full())
+
         panel.addView(text("3-BAND EQ", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(6), 0, 0)
         }, full())
