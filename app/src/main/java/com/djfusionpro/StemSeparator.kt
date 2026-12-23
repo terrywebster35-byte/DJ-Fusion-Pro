@@ -1,5 +1,6 @@
 package com.djfusionpro
 
+import android.app.ActivityManager
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -62,11 +63,23 @@ object StemSeparator {
             !cancelled.get()
         }
         // One segment at a time keeps peak memory lower on phones.
+        // Use more parallel segments on phones with enough physical RAM.
+        // The engine still distributes each segment's maths across CPU cores.
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        val totalRamGb = memoryInfo.totalMem / (1024.0 * 1024.0 * 1024.0)
+        val segmentThreads = when {
+            totalRamGb >= 12.0 -> 3
+            totalRamGb >= 8.0 -> 2
+            else -> 1
+        }
+        progress(0, "Starting parallel AI processing")
         NativeEngine.separate(
             prepared.absolutePath,
             outputDir.absolutePath,
             setOf("drums", "bass", "other", "vocals", "guitar", "piano"),
-            1
+            segmentThreads
         ) { fraction, stage ->
             if (!cancelled.get()) progress((fraction * 100).toInt(), stage)
             !cancelled.get()
