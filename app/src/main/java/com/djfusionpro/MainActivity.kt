@@ -508,7 +508,8 @@ class MainActivity : Activity() {
         if (deck == 1) controls.addView(pitchControlView(deck),
             LinearLayout.LayoutParams(dp(42), dp(142)).apply { setMargins(dp(5), 0, 0, 0) })
         val right = column().apply { setPadding(dp(8), 0, 0, 0) }
-        // Transport controls are placed in full-width rows below the jog wheel.\n        right.addView(text("DECK LEVEL", 9f, FusionStyle.MUTED, true).apply {
+        // Keep the deck level control beside the jog wheel.
+        right.addView(text("DECK LEVEL", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(7), 0, 0)
         }, full())
         right.addView(SeekBar(this).apply {
