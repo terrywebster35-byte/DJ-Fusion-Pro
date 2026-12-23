@@ -437,6 +437,22 @@ class MainActivity : Activity() {
         return panel
     }
 
+    private fun featureModules(): View {
+        val panel = column().apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(FusionStyle.PANEL)
+        }
+        panel.addView(text("PERFORMANCE FX", 11f, FusionStyle.TEXT, true), full())
+        panel.addView(text("Use the deck FX controls for bass boost and reverb. More time-based effects will be added after the audio engine is upgraded.", 9f, FusionStyle.MUTED), margin(0, 4, 0, 0))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(actionButton("DECK A FX", FusionStyle.CYAN) { toggleBass(0) },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(7), dp(3), 0) })
+        actions.addView(actionButton("DECK B FX", FusionStyle.ORANGE) { toggleBass(1) },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), dp(7), dp(2), 0) })
+        panel.addView(actions, full())
+        return panel
+    }
+
     private fun mixerPanel(): View {
         val panel = column().apply {
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -726,7 +742,7 @@ class MainActivity : Activity() {
 
     private fun applyPitch(deck: Int) {
         val value = pitchBars[deck]?.progress ?: 80
-        val speed = 1f + (value - 80) / 10f / 100f
+        val speed = (1f + (value - 80) / 10f / 100f) * syncRatios[deck]
         try {
             players[deck]?.playbackParams = PlaybackParams()
                 .setSpeed(speed)
@@ -734,7 +750,37 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
-    private fun syncDeck(deck: Int) {\n        val other = 1 - deck\n        val source = players[other]\n        val target = players[deck]\n        if (source == null || target == null) { status[deck]?.text = "LOAD BOTH DECKS TO SYNC"; return }\n        val sourceBpm = bpmValues[other].toFloatOrNull()\n        val targetBpm = bpmValues[deck].toFloatOrNull()\n        if (sourceBpm == null || targetBpm == null || sourceBpm <= 0f || targetBpm <= 0f) {\n            status[deck]?.text = "WAIT FOR BPM ANALYSIS"; return\n        }\n        syncRatios[deck] = (sourceBpm / targetBpm).coerceIn(0.5f, 2f)\n        applyPitch(deck)\n        try {\n            val beatMs = 60000f / sourceBpm\n            val sourceBeat = source.currentPosition / beatMs\n            val targetBeat = target.currentPosition / beatMs\n            val alignedBeat = kotlin.math.ceil(targetBeat.toDouble()).toFloat()\n            val offset = ((alignedBeat - targetBeat) * beatMs).toInt().coerceAtLeast(0)\n            target.seekTo((target.currentPosition + offset).coerceAtMost(target.duration))\n            status[deck]?.text = String.format(java.util.Locale.US, "SYNCED • %.1f BPM", sourceBpm)\n        } catch (_: Exception) { status[deck]?.text = "SYNC FAILED" }\n    }\n\n    private fun toggleBass(deck: Int) {
+    private fun syncDeck(deck: Int) {
+        val other = 1 - deck
+        val source = players[other]
+        val target = players[deck]
+        if (source == null || target == null) {
+            status[deck]?.text = "LOAD BOTH DECKS TO SYNC"
+            return
+        }
+        val sourceBpm = bpmValues[other].toFloatOrNull()
+        val targetBpm = bpmValues[deck].toFloatOrNull()
+        if (sourceBpm == null || targetBpm == null || sourceBpm <= 0f || targetBpm <= 0f) {
+            status[deck]?.text = "WAIT FOR BPM ANALYSIS"
+            return
+        }
+        syncRatios[deck] = (sourceBpm / targetBpm).coerceIn(0.5f, 2f)
+        applyPitch(deck)
+        try {
+            val beatMs = 60000f / sourceBpm
+            val sourcePhase = (source.currentPosition % beatMs.toInt().coerceAtLeast(1)).toFloat()
+            val targetPhase = (target.currentPosition % beatMs.toInt().coerceAtLeast(1)).toFloat()
+            val phaseDelta = sourcePhase - targetPhase
+            val correction = if (phaseDelta < -beatMs / 2f) phaseDelta + beatMs
+                else if (phaseDelta > beatMs / 2f) phaseDelta - beatMs else phaseDelta
+            target.seekTo((target.currentPosition + correction.toInt()).coerceIn(0, target.duration))
+            status[deck]?.text = String.format(java.util.Locale.US, "SYNCED • %.1f BPM", sourceBpm)
+        } catch (_: Exception) {
+            status[deck]?.text = "SYNC FAILED"
+        }
+    }
+
+    private fun toggleBass(deck: Int) {
         bassOn[deck] = !bassOn[deck]
         try { bassEffects[deck]?.enabled = bassOn[deck] } catch (_: Exception) {}
         status[deck]?.text = if (bassOn[deck]) "BASS BOOST ON" else "BASS BOOST OFF"
