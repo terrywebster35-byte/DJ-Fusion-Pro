@@ -188,11 +188,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         controls.addView(JogWheelView(this, accent) { deltaMs ->
-            val player = players[deck] ?: return@JogWheelView
-            try {
-                val target = (player.currentPosition + deltaMs.toInt()).coerceIn(0, player.duration)
-                player.seekTo(target)
-            } catch (_: Exception) {}
+            val player = players[deck]
+            if (player != null) {
+                try {
+                    val target = (player.currentPosition + deltaMs.toInt()).coerceIn(0, player.duration)
+                    player.seekTo(target)
+                } catch (_: Exception) {}
+            }
         }, LinearLayout.LayoutParams(dp(112), dp(112)))
         val right = column().apply {
             setPadding(dp(12), 0, 0, 0)
