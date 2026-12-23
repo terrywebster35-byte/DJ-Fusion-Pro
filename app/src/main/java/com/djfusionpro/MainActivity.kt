@@ -198,6 +198,8 @@ class MainActivity : Activity() {
         performance.addView(deckPanel(1),
             LinearLayout.LayoutParams(0, -2, 1.62f).apply { setMargins(dp(4), 0, 0, 0) })
         page.addView(performance, full())
+        // Dedicated, visible A/B crossfader beneath the decks.
+        page.addView(crossfaderPanel(), margin(0, 5, 0, 5))
 
         // Browser / playlist is deliberately placed beneath the decks.
         val library = column().apply {
@@ -518,14 +520,14 @@ class MainActivity : Activity() {
             item.addView(text(label, 6f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
             item.addView(VerticalEqFaderView(this, accent, 50) { value ->
                 setEqBand(deck, 2 - band, ((value - 50) * 30).coerceIn(-1500, 1500))
-            }, LinearLayout.LayoutParams(dp(22), dp(94)).apply {
+            }, LinearLayout.LayoutParams(dp(28), dp(108)).apply {
                 gravity = Gravity.CENTER
                 topMargin = dp(3)
             })
             eqRow.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
         eqControls.addView(eqRow, full())
-        controls.addView(eqControls, LinearLayout.LayoutParams(dp(94), -2).apply {
+        controls.addView(eqControls, LinearLayout.LayoutParams(dp(112), -2).apply {
             setMargins(dp(5), 0, dp(3), 0)
         })
         if (deck == 1) controls.addView(pitchControlView(deck),
