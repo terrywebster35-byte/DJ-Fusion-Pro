@@ -63,6 +63,7 @@ class MainActivity : Activity() {
     private val analysisTokens = intArrayOf(0, 0)
     private val handler = Handler(Looper.getMainLooper())
     private var crossfade = 0.5f
+    private var masterDeck = 0
     private var autoMixRunnable: Runnable? = null
     private var autoMixActive = false
     private var autoMixFrom = 0
@@ -276,6 +277,7 @@ class MainActivity : Activity() {
         right.addView(actionButton("LOAD TRACK", accent) { selectAudio(deck) }, full())
         right.addView(actionButton("▶   PLAY / PAUSE", FusionStyle.PANEL2) { toggle(deck) }, margin(0, 6, 0, 0))
         right.addView(actionButton("⟳  AUTO SYNC", accent) { syncDeck(deck) }, margin(0, 6, 0, 0))
+        right.addView(actionButton(if (masterDeck == deck) "★ MASTER DECK" else "SET AS MASTER", accent) { setMasterDeck(deck) }, margin(0, 5, 0, 0))
         right.addView(text("DECK LEVEL", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(8), 0, 0)
         }, full())
@@ -750,34 +752,38 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
+    private fun setMasterDeck(deck: Int) {
+        masterDeck = deck
+        buildInterface()
+        status.forEachIndexed { index, label ->
+            label?.text = if (index == masterDeck) "MASTER DECK • BPM " + bpmValues[index] else "FOLLOWER • SYNC TO DECK " + if (masterDeck == 0) "A" else "B"
+        }
+    }
+
     private fun syncDeck(deck: Int) {
-        val other = 1 - deck
-        val source = players[other]
+        if (deck == masterDeck) { status[deck]?.text = "THIS IS THE MASTER DECK"; return }
+        val source = players[masterDeck]
         val target = players[deck]
-        if (source == null || target == null) {
-            status[deck]?.text = "LOAD BOTH DECKS TO SYNC"
-            return
-        }
-        val sourceBpm = bpmValues[other].toFloatOrNull()
+        if (source == null || target == null) { status[deck]?.text = "LOAD BOTH DECKS TO SYNC"; return }
+        val sourceBpm = bpmValues[masterDeck].toFloatOrNull()
         val targetBpm = bpmValues[deck].toFloatOrNull()
-        if (sourceBpm == null || targetBpm == null || sourceBpm <= 0f || targetBpm <= 0f) {
-            status[deck]?.text = "WAIT FOR BPM ANALYSIS"
-            return
-        }
-        syncRatios[deck] = (sourceBpm / targetBpm).coerceIn(0.5f, 2f)
+        if (sourceBpm == null || targetBpm == null || sourceBpm <= 0f || targetBpm <= 0f) { status[deck]?.text = "WAIT FOR BPM ANALYSIS"; return }
+        val ratio = sourceBpm / targetBpm
+        if (ratio !in 0.5f..2f) { status[deck]?.text = "BPM GAP TOO LARGE TO SYNC"; return }
+        syncRatios[deck] = ratio
         applyPitch(deck)
         try {
             val beatMs = 60000f / sourceBpm
-            val sourcePhase = (source.currentPosition % beatMs.toInt().coerceAtLeast(1)).toFloat()
-            val targetPhase = (target.currentPosition % beatMs.toInt().coerceAtLeast(1)).toFloat()
-            val phaseDelta = sourcePhase - targetPhase
-            val correction = if (phaseDelta < -beatMs / 2f) phaseDelta + beatMs
-                else if (phaseDelta > beatMs / 2f) phaseDelta - beatMs else phaseDelta
-            target.seekTo((target.currentPosition + correction.toInt()).coerceIn(0, target.duration))
-            status[deck]?.text = String.format(java.util.Locale.US, "SYNCED • %.1f BPM", sourceBpm)
-        } catch (_: Exception) {
-            status[deck]?.text = "SYNC FAILED"
-        }
+            val beatPeriod = beatMs.toInt().coerceAtLeast(1)
+            val sourcePhase = source.currentPosition % beatPeriod
+            val targetPhase = target.currentPosition % beatPeriod
+            var correction = sourcePhase - targetPhase
+            if (correction < -beatMs / 2f) correction += beatPeriod
+            if (correction > beatMs / 2f) correction -= beatPeriod
+            target.seekTo((target.currentPosition + correction).coerceIn(0, target.duration))
+            status[masterDeck]?.text = "MASTER • " + String.format(java.util.Locale.US, "%.1f", sourceBpm) + " BPM"
+            status[deck]?.text = "SYNCED TO " + (if (masterDeck == 0) "A" else "B") + " • " + String.format(java.util.Locale.US, "%.1f", sourceBpm) + " BPM"
+        } catch (_: Exception) { status[deck]?.text = "SYNC FAILED" }
     }
 
     private fun toggleBass(deck: Int) {
