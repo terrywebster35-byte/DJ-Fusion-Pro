@@ -27,17 +27,17 @@ import androidx.compose.ui.unit.sp
    }
    Spacer(Modifier.height(8.dp))
    Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-    DeckPanel("A",FusionTheme.deckA,state.deckA){state=state.copy(deckA=it)}
-    MixerPanel(state){state=it}
-    DeckPanel("B",FusionTheme.deckB,state.deckB){state=state.copy(deckB=it)}
+    DeckPanel("A",FusionTheme.deckA,state.deckA,Modifier.weight(1.52f)){state=state.copy(deckA=it)}
+    MixerPanel(state,Modifier.weight(1.08f)){state=it}
+    DeckPanel("B",FusionTheme.deckB,state.deckB,Modifier.weight(1.52f)){state=state.copy(deckB=it)}
    }
    Spacer(Modifier.height(8.dp))
    Row(Modifier.fillMaxWidth().background(FusionTheme.panel).padding(10.dp)){Text("MUSIC LIBRARY / PLAYLIST",fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text("LOCAL AUDIO",color=FusionTheme.muted,fontSize=10.sp)}
   }
  }
 }
-@Composable private fun DeckPanel(name:String,accent:Color,d:DeckState,change:(DeckState)->Unit){
- Column(Modifier.weight(1.52f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(FusionTheme.panel).border(1.dp,FusionTheme.line,RoundedCornerShape(10.dp)).padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+@Composable private fun DeckPanel(name:String,accent:Color,d:DeckState,modifier:Modifier,change:(DeckState)->Unit){
+ Column(modifier.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(FusionTheme.panel).border(1.dp,FusionTheme.line,RoundedCornerShape(10.dp)).padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
   Row(verticalAlignment=Alignment.CenterVertically){Text("DECK $name",color=accent,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(d.bpm?.let{"%.1f BPM".format(it)}?:"BPM —",color=FusionTheme.muted,fontSize=9.sp)}
   Spacer(Modifier.height(8.dp))
   Box(Modifier.size(105.dp).clip(CircleShape).background(Color(0xFF090A0C)).border(6.dp,FusionTheme.line,CircleShape),contentAlignment=Alignment.Center){Box(Modifier.size(40.dp).clip(CircleShape).background(accent),contentAlignment=Alignment.Center){Text(name,color=Color.Black,fontWeight=FontWeight.Black)}}
@@ -56,8 +56,8 @@ import androidx.compose.ui.unit.sp
   Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){DarkButton("BASS FX"){};DarkButton("REVERB"){}}
  }
 }
-@Composable private fun MixerPanel(s:MixerState,change:(MixerState)->Unit){
- Column(Modifier.weight(1.08f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(FusionTheme.panel).border(1.dp,FusionTheme.line,RoundedCornerShape(10.dp)).padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+@Composable private fun MixerPanel(s:MixerState,modifier:Modifier,change:(MixerState)->Unit){
+ Column(modifier.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(FusionTheme.panel).border(1.dp,FusionTheme.line,RoundedCornerShape(10.dp)).padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
   Text("MASTER",fontWeight=FontWeight.Bold,letterSpacing=2.sp);Knob(s.masterGain){change(s.copy(masterGain=it))}
   Text("CROSS FADER",color=FusionTheme.muted,fontSize=9.sp);Slider(value=s.crossfader,onValueChange={change(s.copy(crossfader=it))})
   Text("A                         B",color=FusionTheme.muted,fontSize=9.sp);Text("CUE MIX / BOOTH",color=FusionTheme.muted,fontSize=9.sp)
