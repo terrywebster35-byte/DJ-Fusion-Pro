@@ -3,6 +3,7 @@ package com.djfusionpro
 import android.content.Context
 import android.media.midi.MidiDevice
 import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiOutputPort
 import android.media.midi.MidiManager
 import android.media.midi.MidiReceiver
 import android.os.Handler
@@ -21,7 +22,7 @@ class ControllerMidi(context: Context, private val listener: Listener) : Closeab
 
     private val manager = context.getSystemService(Context.MIDI_SERVICE) as? MidiManager
     private val handler = Handler(Looper.getMainLooper())
-    private val opened = LinkedHashMap<Int, Pair<MidiDevice, MutableList<android.media.midi.MidiInputPort>>>()
+    private val opened = LinkedHashMap<Int, Pair<MidiDevice, MutableList<MidiOutputPort>>>()
     private val names = LinkedHashMap<Int, String>()
 
     private val deviceCallback = object : MidiManager.DeviceCallback() {
@@ -32,9 +33,6 @@ class ControllerMidi(context: Context, private val listener: Listener) : Closeab
         override fun onDeviceRemoved(info: MidiDeviceInfo) {
             detach(info.id)
             publish()
-        }
-        override fun onDeviceStatusChanged(info: MidiDeviceInfo, status: android.media.midi.MidiDeviceStatus) {
-            if (status.isInputPortOpen(0)) publish()
         }
     }
 
@@ -57,7 +55,7 @@ class ControllerMidi(context: Context, private val listener: Listener) : Closeab
             if (opened.containsKey(info.id)) { device.close(); return@openDevice }
             val ports = mutableListOf<android.media.midi.MidiInputPort>()
             outputPorts.forEach { portInfo ->
-                val port = device.openInputPort(portInfo.portNumber) ?: return@forEach
+                val port = device.openOutputPort(portInfo.portNumber) ?: return@forEach
                 ports.add(port)
                 port.connect(object : MidiReceiver() {
                     override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
