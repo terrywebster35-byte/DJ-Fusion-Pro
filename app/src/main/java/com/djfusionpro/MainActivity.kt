@@ -3,6 +3,8 @@ package com.djfusionpro
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Canvas
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -49,6 +51,7 @@ class MainActivity : Activity() {
     private val equalizers = arrayOfNulls<Equalizer>(2)
     private val progressBars = arrayOfNulls<SeekBar>(2)
     private val waveforms = arrayOfNulls<WaveformView>(2)
+    private val recordViews = arrayOfNulls<RecordView>(2)
     private val pitchBars = arrayOfNulls<SeekBar>(2)
     private val hotCues = Array(2) { LongArray(4) { -1L } }
     private val keyLock = booleanArrayOf(true, true)
@@ -88,6 +91,8 @@ class MainActivity : Activity() {
                     if (!seeking[deck]) progressBars[deck]?.progress =
                         (position.toLong() * 1000L / duration).toInt()
                     waveforms[deck]?.refresh()
+                    recordViews[deck]?.setPlaying(player.isPlaying)
+                    recordViews[deck]?.refresh()
                     if (loopEnabled[deck] && loopOuts[deck] > loopIns[deck] &&
                         position >= loopOuts[deck]) player.seekTo(loopIns[deck].toInt())
                     if (playlistActive && deck == playlistDeck && !playlistTransitionTriggered &&
@@ -213,6 +218,14 @@ class MainActivity : Activity() {
         top.addView(text(if (deck == 0) "DECK A" else "DECK B", 15f, accent, true), LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(pill(if (deck == 0) "LEFT" else "RIGHT", accent))
         panel.addView(top, full())
+
+        val record = RecordView(this, accent, if (deck == 0) "A" else "B")
+        recordViews[deck] = record
+        panel.addView(record, LinearLayout.LayoutParams(dp(132), dp(132)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(10)
+            bottomMargin = dp(5)
+        })
 
         labels[deck] = text("No track loaded", 13f, FusionStyle.TEXT, true).apply {
             setPadding(0, dp(8), 0, dp(2))
@@ -694,6 +707,8 @@ class MainActivity : Activity() {
                     }
                 } catch (_: Exception) { reverbEffects[deck] = null }
                 labels[deck]?.text = displayName(uri)
+                recordViews[deck]?.setArtwork(readEmbeddedArtwork(uri))
+                recordViews[deck]?.setPlaying(autoStart)
                 bpmValues[deck] = "ANALYSING"
                 keyValues[deck] = "ANALYSING"
                 updateTrackStatus(deck, 0, it.duration)
@@ -726,6 +741,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun readEmbeddedArtwork(uri: Uri): Bitmap? {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(this, uri)
+            retriever.embeddedPicture?.let { bytes ->
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            try { retriever.release() } catch (_: Exception) {}
+        }
+    }
+
     private fun updateTrackStatus(deck: Int, position: Int, duration: Int) {
         status[deck]?.text = String.format(java.util.Locale.US, "%s / %s   •   BPM %s   •   KEY %s", timeText(position), timeText(duration), bpmValues[deck], keyValues[deck])
     }
@@ -736,9 +765,11 @@ class MainActivity : Activity() {
             labels[deck]?.text = "Load a track first"
         } else if (player.isPlaying) {
             player.pause()
+            recordViews[deck]?.setPlaying(false)
             status[deck]?.text = "PAUSED"
         } else {
             player.start()
+            recordViews[deck]?.setPlaying(true)
             status[deck]?.text = "PLAYING"
         }
     }
@@ -828,6 +859,7 @@ class MainActivity : Activity() {
             val incoming = players[autoMixTo] ?: return
             incoming.seekTo(0)
             incoming.start()
+            recordViews[autoMixTo]?.setPlaying(true)
             applyMix()
         } catch (_: Exception) {
             stopAutoMix("AUTOMIX COULD NOT START")
@@ -844,7 +876,8 @@ class MainActivity : Activity() {
                 crossfade = if (autoMixFrom == 0) fraction else 1f - fraction
                 applyMix()
                 if (fraction >= 1f) {
-                    try { players[autoMixFrom]?.pause() } catch (_: Exception) {}
+                    try { players[autoMixFrom]?.pause()
+                        recordViews[autoMixFrom]?.setPlaying(false) } catch (_: Exception) {}
                     autoMixActive = false
                     autoMixRunnable = null
                     status[autoMixFrom]?.text = "AUTOMIX • TRANSITION COMPLETE"
@@ -942,6 +975,7 @@ class MainActivity : Activity() {
         autoMixRunnable?.let { handler.removeCallbacks(it) }
         autoMixActive = false
         players.forEach { it?.release() }
+        recordViews.forEach { it?.setPlaying(false) }
         equalizers.forEach { try { it?.release() } catch (_: Exception) {} }
         bassEffects.forEach { try { it?.release() } catch (_: Exception) {} }
         reverbEffects.forEach { try { it?.release() } catch (_: Exception) {} }
@@ -1129,5 +1163,91 @@ private class WaveformView(
         paint.textAlign = Paint.Align.RIGHT
         canvas.drawText("+", width - dp(4).toFloat(), dp(10).toFloat(), paint)
     }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+}
+
+
+private class RecordView(
+    context: android.content.Context,
+    private val accent: Int,
+    private val deckLabel: String
+) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    @Volatile private var artwork: Bitmap? = null
+    @Volatile private var playing = false
+    private var angle = 0f
+
+    fun setArtwork(bitmap: Bitmap?) {
+        artwork = bitmap
+        invalidate()
+    }
+
+    fun setPlaying(value: Boolean) {
+        playing = value
+    }
+
+    fun refresh() {
+        if (playing) {
+            angle = (angle + 4.2f) % 360f
+            invalidate()
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val side = minOf(width, height).toFloat()
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = side * 0.47f
+        canvas.save()
+        canvas.rotate(angle, cx, cy)
+
+        paint.color = 0xFF05070B.toInt()
+        canvas.drawCircle(cx, cy, radius, paint)
+        paint.color = 0xFF252D3A.toInt()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(1).toFloat()
+        for (i in 1..9) {
+            val r = radius * (0.42f + i * 0.055f)
+            canvas.drawCircle(cx, cy, r, paint)
+        }
+        paint.style = Paint.Style.FILL
+
+        val artRadius = radius * 0.43f
+        val art = artwork
+        if (art != null && !art.isRecycled) {
+            val save = canvas.save()
+            val clip = android.graphics.Path().apply {
+                addCircle(cx, cy, artRadius, android.graphics.Path.Direction.CW)
+            }
+            canvas.clipPath(clip)
+            val scale = maxOf((artRadius * 2f) / art.width, (artRadius * 2f) / art.height)
+            val w = art.width * scale
+            val h = art.height * scale
+            val dest = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+            paint.color = android.graphics.Color.WHITE
+            canvas.drawBitmap(art, null, dest, paint)
+            canvas.restoreToCount(save)
+        } else {
+            paint.color = accent
+            canvas.drawCircle(cx, cy, artRadius, paint)
+            paint.color = FusionStyle.BG
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = artRadius * 1.05f
+            paint.typeface = Typeface.DEFAULT_BOLD
+            canvas.drawText(deckLabel, cx, cy + artRadius * 0.36f, paint)
+        }
+        paint.color = 0xFFEAF2FF.toInt()
+        canvas.drawCircle(cx, cy, dp(3).toFloat(), paint)
+        canvas.restore()
+
+        paint.color = if (playing) accent else FusionStyle.MUTED
+        paint.textSize = dp(8).toFloat()
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = Typeface.DEFAULT_BOLD
+        canvas.drawText(if (playing) "●  DECK $deckLabel PLAYING" else "DECK $deckLabel • STOPPED",
+            cx, height - dp(1).toFloat(), paint)
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
