@@ -712,30 +712,7 @@ class MainActivity : Activity() {
         for (i in 0 until stemRow.childCount) stemRow.getChildAt(i).isEnabled = false
         panel.addView(stemRow, full())
 
-        panel.addView(text("3-BAND EQ", 9f, FusionStyle.MUTED, true).apply {
-            setPadding(0, dp(6), 0, 0)
-        }, full())
-        val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf("LOW", "MID", "HIGH").forEachIndexed { band, name ->
-            val box = column().apply { gravity = Gravity.CENTER }
-            box.addView(text(name, 8f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER })
-            box.addView(SeekBar(this).apply {
-                max = 300
-                progress = 150
-                rotation = -90f
-                progressTintList = android.content.res.ColorStateList.valueOf(accent)
-                thumbTintList = android.content.res.ColorStateList.valueOf(accent)
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                        setEqBand(deck, band, (value - 150) * 10)
-                    }
-                    override fun onStartTrackingTouch(bar: SeekBar?) {}
-                    override fun onStopTrackingTouch(bar: SeekBar?) {}
-                })
-            }, LinearLayout.LayoutParams(dp(88), dp(28)).apply { gravity = Gravity.CENTER })
-            eqRow.addView(box, LinearLayout.LayoutParams(0, dp(112), 1f))
-        }
-        panel.addView(eqRow, full())
+        // EQ is rendered beside the deck jog wheel above; avoid duplicate legacy EQ controls.
         return panel
     }
 
