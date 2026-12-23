@@ -97,7 +97,8 @@ class MainActivity : Activity() {
         page.addView(master, margin(0, 12, 0, 10))
 
         page.addView(deckPanel(0), margin(0, 0, 0, 10))
-        page.addView(mixerPanel(), margin(0, 0, 0, 10))\n        page.addView(featureModules(), margin(0, 0, 0, 10))
+        page.addView(mixerPanel(), margin(0, 0, 0, 10))
+        page.addView(featureModules(), margin(0, 0, 0, 10))
         page.addView(deckPanel(1), margin(0, 0, 0, 10))
 
         val library = column().apply {
