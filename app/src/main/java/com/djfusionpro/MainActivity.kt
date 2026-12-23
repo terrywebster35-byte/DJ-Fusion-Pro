@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private val pitchLabels = arrayOfNulls<TextView>(2)
     private val seeking = booleanArrayOf(false, false)
     private val bpmValues = arrayOf("—", "—")
+    private val beatOffsetsMs = longArrayOf(0L, 0L)
     private val keyValues = arrayOf("—", "—")
     private val analysisTokens = intArrayOf(0, 0)
     private val handler = Handler(Looper.getMainLooper())
@@ -111,6 +112,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = FusionStyle.BG
         window.navigationBarColor = FusionStyle.BG
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         buildInterface()
         handler.post(progressTask)
     }
@@ -717,6 +719,7 @@ class MainActivity : Activity() {
                 recordViews[deck]?.setPlaying(autoStart)
                 waveforms[deck]?.setPeaks(FloatArray(0))
                 bpmValues[deck] = "ANALYSING"
+                beatOffsetsMs[deck] = 0L
                 keyValues[deck] = "ANALYSING"
                 updateTrackStatus(deck, 0, it.duration)
                 progressBars[deck]?.progress = 0
@@ -731,6 +734,7 @@ class MainActivity : Activity() {
                         if (analysisTokens[deck] == token && players[deck] === it) {
                             recordViews[deck]?.setArtwork(artwork)
                             bpmValues[deck] = result.bpm?.let { value -> String.format(java.util.Locale.US, "%.1f", value) } ?: "N/A"
+                            beatOffsetsMs[deck] = result.beatOffsetMs
                             keyValues[deck] = result.musicalKey ?: "N/A"
                             waveforms[deck]?.setPeaks(result.waveform)
                             updateTrackStatus(deck, it.currentPosition, it.duration)
@@ -821,32 +825,33 @@ class MainActivity : Activity() {
             status[deck]?.text = "WAIT FOR BOTH BPM READINGS"
             return
         }
-        // MediaPlayer speed is the follower BPM divided into the master BPM.
+        // Match follower tempo to the master, preserving the user's manual pitch offset.
         val ratio = (sourceBpm / targetBpm).coerceIn(0.5f, 2f)
-        syncRatios[deck] = ratio
-        if (!applyPitch(deck)) {
-            syncRatios[deck] = 1f
-            status[deck]?.text = "SYNC FAILED — RESTART TRACK AND TRY AGAIN"
-            return
-        }
-        val sourceBeatMs = (60000f / sourceBpm).toLong().coerceAtLeast(1L)
-        val targetBeatMs = (60000f / targetBpm).toLong().coerceAtLeast(1L)
         try {
-            // Approximate beat-phase alignment using each track's estimated beat period.
-            val sourcePhase = source.currentPosition.toLong() % sourceBeatMs
-            val targetPhase = target.currentPosition.toLong() % targetBeatMs
-            val correction = sourcePhase - targetPhase
-            val aligned = (target.currentPosition.toLong() + correction).coerceIn(0L, target.duration.toLong())
-            target.seekTo(aligned.toInt())
+            syncRatios[deck] = ratio
+            if (!applyPitch(deck)) throw IllegalStateException("Playback speed unavailable")
+            val sourcePeriod = 60000.0 / sourceBpm
+            val targetPeriod = 60000.0 / targetBpm
+            val sourceOffset = beatOffsetsMs[masterDeck].toDouble()
+            val targetOffset = beatOffsetsMs[deck].toDouble()
+            val sourcePosition = source.currentPosition.toDouble()
+            val targetPosition = target.currentPosition.toDouble()
+            val sourcePhase = ((sourcePosition - sourceOffset) % sourcePeriod + sourcePeriod) % sourcePeriod
+            val targetPhaseWanted = sourcePhase / sourcePeriod * targetPeriod
+            val currentBeatNumber = ((targetPosition - targetOffset) / targetPeriod).roundToLong()
+            val aligned = (targetOffset + currentBeatNumber * targetPeriod + targetPhaseWanted)
+                .coerceIn(0.0, target.duration.toDouble())
+            target.seekTo(aligned.roundToInt())
             val followerName = if (deck == 0) "A" else "B"
             val masterName = if (masterDeck == 0) "A" else "B"
             status[deck]?.text = String.format(java.util.Locale.US,
-                "SYNCED %s → %s  •  %.1f BPM  •  %.1f%%", masterName, followerName,
-                sourceBpm, (ratio - 1f) * 100f)
+                "SYNCED TO %s • %.1f BPM • TEMPO %+.1f%%", masterName, sourceBpm,
+                (ratio - 1f) * 100f)
             status[masterDeck]?.text = String.format(java.util.Locale.US, "MASTER • %.1f BPM", sourceBpm)
         } catch (_: Exception) {
             syncRatios[deck] = 1f
-            status[deck]?.text = "SYNC FAILED — CHECK PLAYBACK"
+            applyPitch(deck)
+            status[deck]?.text = "SYNC FAILED — PLAYBACK ENGINE REJECTED CHANGE"
         }
     }
 
