@@ -1,7 +1,7 @@
 # DJ Fusion Pro — Cross-platform port
 
 ## Goal
-Preserve the approved DJ Fusion Pro experience and deliver native installable builds for Android, iOS/iPadOS, Windows, macOS, Linux, plus a browser-based web edition.
+Preserve the approved DJ Fusion Pro experience and prioritise native installable builds for Windows PC and iOS/iPadOS, while retaining Android as the reference release. Other platforms are deferred.
 
 ## Baseline to preserve
 - The Android APK release remains available and is not replaced by this port.
@@ -10,11 +10,11 @@ Preserve the approved DJ Fusion Pro experience and deliver native installable bu
 - Dark charcoal interface; deck accent colours are reserved for Play, Cue and performance pads.
 
 ## Recommended architecture
-1. Build a shared cross-platform UI in Flutter, with responsive layouts for phone, tablet and desktop.
-2. Extract the audio/mixing core behind a stable platform-neutral interface. Reuse portable C/C++ DSP where licensing and platform support permit; keep device audio I/O in platform adapters.
-3. Implement platform audio backends separately: Android low-latency output, iOS audio session/output, desktop audio backends, and browser Web Audio. Do not claim feature parity until each backend is tested.
-4. Keep file access, audio permissions, background playback, MIDI/HID, and controller support behind platform adapters.
-5. Share analysis, BPM/key estimates, waveform data, playlist logic, and mix-state models across targets where practical.
+1. Port the existing Android interface faithfully into a shared Flutter UI for iOS/iPadOS and Windows. Treat the current MainActivity layout and FusionStyle palette as the visual specification; do not redesign or simplify it.
+2. Extract playback, mixing, EQ, pitch, cue/loop, waveform and analysis logic behind a stable platform-neutral interface. Reuse portable C/C++ DSP where licensing and platform support permit; replace Android MediaPlayer/MediaCodec/Equalizer/MediaExtractor with native iOS and Windows audio backends.
+3. Implement and validate iOS AVAudioEngine/Audio Session and Windows WASAPI backends. Keep latency-sensitive deck playback and mixing in native audio code; do not rely on a generic UI audio plugin for beatmatched DJ playback.
+4. Keep file access, audio permissions, background playback, MIDI/HID, and controller support behind iOS and Windows platform adapters.
+5. Share BPM/key analysis, waveform data, playlist logic, and mix-state models across iOS and Windows where practical.
 
 ## Streaming services (all platforms)
 
@@ -52,9 +52,10 @@ Add on-device stem separation to the desktop editions (Windows, macOS and Linux)
 - [ ] Build the Flutter UI shell to match the approved Android layout and colour rules.
 - [ ] Port deck loading, playback, seek, volume, EQ, crossfader and master gain.
 - [ ] Port waveform, BPM/key analysis, cue/loop/pads, effects and playlists.
-- [ ] Add approved provider integrations for Spotify, Apple Music, TIDAL, SoundCloud and Beatport; leave unapproved providers disabled with clear status.
-- [ ] Port local-file stem separation to Windows, macOS and Linux, with CPU fallback and optional GPU acceleration.
-- [ ] Add MIDI/HID and controller mapping per platform.
+- [ ] Build and test Windows desktop first, then iOS/iPadOS, against the Android reference screen and behaviour.
+- [ ] Port local-file stem separation to Windows with CPU fallback and optional GPU acceleration.
+- [ ] Add approved provider integrations for Spotify, Apple Music, TIDAL, SoundCloud and Beatport on iOS and Windows; leave unapproved providers disabled with clear status.
+- [ ] Add MIDI/HID and controller mapping on Windows and iOS where supported.
 - [ ] Add platform-specific permissions, packaging, signing and release workflows.
 - [ ] Test audio latency, sample-rate changes, device routing, interruptions, and stability on real hardware for every platform.
 
