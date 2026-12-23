@@ -183,13 +183,15 @@ class MainActivity : Activity() {
         page.addView(master, margin(0, 12, 0, 10))
 
         if (isWideLayout()) {
-            val decks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
-            decks.addView(deckPanel(0), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(5), dp(8)) })
-            decks.addView(deckPanel(1), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(5), 0, 0, dp(8)) })
-            page.addView(decks, full())
-            page.addView(mixerPanel(), margin(0, 0, 0, 8))
-            page.addView(controllerPanel(), margin(0, 0, 0, 8))
-            page.addView(featureModules(), margin(0, 0, 0, 8))
+            val performance = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+            performance.addView(compactDeckPanel(0), LinearLayout.LayoutParams(0, -2, 1.18f).apply { setMargins(0, 0, dp(5), dp(8)) })
+            performance.addView(mixerPanel(), LinearLayout.LayoutParams(0, -2, 0.78f).apply { setMargins(dp(3), 0, dp(3), dp(8)) })
+            performance.addView(compactDeckPanel(1), LinearLayout.LayoutParams(0, -2, 1.18f).apply { setMargins(dp(5), 0, 0, dp(8)) })
+            page.addView(performance, full())
+            val utilityRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+            utilityRow.addView(controllerPanel(), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(5), dp(8)) })
+            utilityRow.addView(featureModules(), LinearLayout.LayoutParams(0, -2, 1.25f).apply { setMargins(dp(5), 0, 0, dp(8)) })
+            page.addView(utilityRow, full())
         } else {
             page.addView(deckPanel(0), margin(0, 0, 0, 10))
             page.addView(mixerPanel(), margin(0, 0, 0, 10))
@@ -232,6 +234,67 @@ class MainActivity : Activity() {
         val config = resources.configuration
         return config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
             config.screenWidthDp > config.screenHeightDp
+    }
+
+
+    private fun compactDeckPanel(deck: Int): View {
+        val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
+        val name = if (deck == 0) "A" else "B"
+        val panel = column().apply {
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setBackgroundColor(FusionStyle.PANEL)
+        }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(text("DECK " + name, 14f, accent, true), LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(pill(if (deck == 0) "LEFT" else "RIGHT", accent))
+        panel.addView(head, full())
+        labels[deck] = text("Load a track", 11f, FusionStyle.TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE; setPadding(0, dp(5), 0, 0) }
+        panel.addView(labels[deck], full())
+        status[deck] = text("BPM —  •  KEY —  •  00:00 / --:--", 8f, FusionStyle.MUTED)
+        panel.addView(status[deck], full())
+        val waveform = WaveformView(this, accent,
+            { players[deck]?.currentPosition?.toLong() ?: 0L },
+            { try { players[deck]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
+            { target -> try { players[deck]?.seekTo(target.toInt()) } catch (_: Exception) {} })
+        waveforms[deck] = waveform
+        panel.addView(waveform, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5) })
+        val record = RecordView(this, accent, name)
+        recordViews[deck] = record
+        panel.addView(record, LinearLayout.LayoutParams(dp(104), dp(104)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(5); bottomMargin = dp(3) })
+        val seek = SeekBar(this).apply {
+            max = 1000
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(FusionStyle.TEXT)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) seeking[deck] = true }
+                override fun onStartTrackingTouch(bar: SeekBar?) { seeking[deck] = true }
+                override fun onStopTrackingTouch(bar: SeekBar?) { players[deck]?.let { if (it.duration > 0) it.seekTo(it.duration * progress / 1000) }; seeking[deck] = false }
+            })
+        }
+        progressBars[deck] = seek
+        panel.addView(seek, full())
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(actionButton("LOAD", accent) { selectAudio(deck) }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
+        buttons.addView(actionButton("PLAY / PAUSE", FusionStyle.PANEL2) { toggle(deck) }, LinearLayout.LayoutParams(0, dp(38), 1.35f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
+        panel.addView(buttons, full())
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(actionButton("CUE", FusionStyle.PANEL2) { players[deck]?.seekTo(cuePositions[deck].toInt()) }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
+        actions.addView(actionButton("SET CUE", FusionStyle.PANEL2) { cuePositions[deck] = players[deck]?.currentPosition?.toLong() ?: 0L }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
+        actions.addView(actionButton("SYNC", FusionStyle.PANEL2) { syncDeck(deck) }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
+        panel.addView(actions, full())
+        panel.addView(text("TEMPO", 8f, FusionStyle.MUTED, true).apply { setPadding(0, dp(4), 0, 0) }, full())
+        pitchBars[deck] = SeekBar(this).apply {
+            max = 160; progress = 80
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { applyPitch(deck) }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }
+        panel.addView(pitchBars[deck], full())
+        return panel
     }
 
     private fun deckPanel(deck: Int): View {
