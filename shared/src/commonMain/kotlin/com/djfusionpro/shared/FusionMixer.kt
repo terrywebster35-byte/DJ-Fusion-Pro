@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 }
 @Composable private fun DeckPanel(name:String,accent:Color,d:DeckState,modifier:Modifier,change:(DeckState)->Unit){
  Column(modifier.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(FusionTheme.panel).border(1.dp,FusionTheme.line,RoundedCornerShape(10.dp)).padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-  Row(verticalAlignment=Alignment.CenterVertically){Text("DECK $name",color=accent,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(d.bpm?.let{"%.1f BPM".format(it)}?:"BPM —",color=FusionTheme.muted,fontSize=9.sp)}
+  Row(verticalAlignment=Alignment.CenterVertically){Text("DECK $name",color=accent,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(d.bpm?.let{"${it} BPM"}?:"BPM —",color=FusionTheme.muted,fontSize=9.sp)}
   Spacer(Modifier.height(8.dp))
   Box(Modifier.size(105.dp).clip(CircleShape).background(Color(0xFF090A0C)).border(6.dp,FusionTheme.line,CircleShape),contentAlignment=Alignment.Center){Box(Modifier.size(40.dp).clip(CircleShape).background(accent),contentAlignment=Alignment.Center){Text(name,color=Color.Black,fontWeight=FontWeight.Black)}}
   Text(d.title,color=FusionTheme.text,maxLines=1,fontSize=11.sp)
