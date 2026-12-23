@@ -832,11 +832,10 @@ class MainActivity : Activity() {
         val sourceBeatMs = (60000f / sourceBpm).toLong().coerceAtLeast(1L)
         val targetBeatMs = (60000f / targetBpm).toLong().coerceAtLeast(1L)
         try {
-            // Align the follower to the nearest estimated beat boundary.
-            val sourceBeat = source.currentPosition.toLong() / sourceBeatMs
-            val targetBeat = target.currentPosition.toLong() / targetBeatMs
+            // Approximate beat-phase alignment using each track's estimated beat period.
+            val sourcePhase = source.currentPosition.toLong() % sourceBeatMs
             val targetPhase = target.currentPosition.toLong() % targetBeatMs
-            val correction = if (targetPhase > targetBeatMs / 2L) targetBeatMs - targetPhase else -targetPhase
+            val correction = sourcePhase - targetPhase
             val aligned = (target.currentPosition.toLong() + correction).coerceIn(0L, target.duration.toLong())
             target.seekTo(aligned.toInt())
             val followerName = if (deck == 0) "A" else "B"
