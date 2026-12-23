@@ -670,18 +670,24 @@ class MainActivity : Activity() {
     }
 
     private fun crossfaderPanel(): View {
-        val panel = LinearLayout(this).apply {
+        val panel = column().apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackgroundColor(FusionStyle.PANEL)
+        }
+        panel.addView(text("CROSSFADER", 9f, FusionStyle.MUTED, true).apply {
+            gravity = Gravity.CENTER
+        }, full())
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(3), dp(12), dp(3))
-            setBackgroundColor(FusionStyle.PANEL2)
         }
-        panel.addView(text("A", 11f, FusionStyle.CYAN, true))
-        panel.addView(SeekBar(this).apply {
+        row.addView(text("A", 11f, FusionStyle.CYAN, true))
+        row.addView(SeekBar(this).apply {
             max = 100
             progress = (crossfade * 100).toInt()
             progressTintList = android.content.res.ColorStateList.valueOf(FusionStyle.CYAN)
             thumbTintList = android.content.res.ColorStateList.valueOf(FusionStyle.TEXT)
+            splitTrack = false
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                     if (fromUser) { crossfade = value / 100f; applyMix() }
@@ -689,14 +695,11 @@ class MainActivity : Activity() {
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
-        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
-            setMargins(dp(12), 0, dp(12), 0)
+        }, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+            setMargins(dp(10), 0, dp(10), 0)
         })
-        panel.addView(text("B", 11f, FusionStyle.ORANGE, true))
-        panel.addView(text("CROSSFADER", 8f, FusionStyle.MUTED, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(12), 0, 0, 0)
-        })
+        row.addView(text("B", 11f, FusionStyle.ORANGE, true))
+        panel.addView(row, full())
         return panel
     }
 
