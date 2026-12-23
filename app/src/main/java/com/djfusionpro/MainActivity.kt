@@ -1115,9 +1115,10 @@ private class WaveformView(
             canvas.drawRoundRect(RectF(x, mid - h, x + barWidth, mid + h), dp(1).toFloat(), dp(1).toFloat(), paint)
         }
         // Fixed centre playhead: the waveform scrolls beneath it as the track plays.
+        val playheadX = ((progress - start) / visibleFraction).coerceIn(0f, 1f) * width
         paint.color = 0xFFFFFFFF.toInt()
         paint.strokeWidth = dp(2).toFloat()
-        canvas.drawLine(width / 2f, 0f, width / 2f, height.toFloat(), paint)
+        canvas.drawLine(playheadX, 0f, playheadX, height.toFloat(), paint)
         paint.color = 0xFF263448.toInt()
         paint.strokeWidth = dp(1).toFloat()
         canvas.drawLine(0f, mid, width.toFloat(), mid, paint)
