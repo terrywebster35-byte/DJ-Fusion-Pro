@@ -65,6 +65,14 @@ class MainActivity : Activity() {
     private var autoMixFrom = 0
     private var autoMixTo = 1
     private var autoMixStartTime = 0L
+    private val playlistUris = ArrayList<Uri>()
+    private val playlistNames = ArrayList<String>()
+    private var playlistIndex = 0
+    private var playlistDeck = 0
+    private var playlistActive = false
+    private var playlistTransitionTriggered = false
+    private var playlistPreloadedIndex = -1
+    private var playlistListLabel: TextView? = null
     private val autoMixDurationMs = 10000L
     private val progressTask = object : Runnable {
         override fun run() {
@@ -78,6 +86,12 @@ class MainActivity : Activity() {
                     waveforms[deck]?.refresh()
                     if (loopEnabled[deck] && loopOuts[deck] > loopIns[deck] &&
                         position >= loopOuts[deck]) player.seekTo(loopIns[deck].toInt())
+                    if (playlistActive && deck == playlistDeck && !playlistTransitionTriggered &&
+                        playlistIndex < playlistUris.lastIndex && player.duration - position <= autoMixDurationMs.toInt() &&
+                        playlistPreloadedIndex == playlistIndex + 1 && players[1 - playlistDeck] != null) {
+                        playlistTransitionTriggered = true
+                        startAutoMix()
+                    }
                 } catch (_: Exception) {}
             }
             handler.postDelayed(this, 100L)
@@ -144,7 +158,17 @@ class MainActivity : Activity() {
             setBackgroundColor(FusionStyle.PANEL)
         }
         library.addView(text("MUSIC LIBRARY", 12f, FusionStyle.TEXT, true))
-        library.addView(text("Load tracks from your device using either deck's LOAD button.", 11f, FusionStyle.MUTED))
+        library.addView(text("Build a multi-track queue and let Automix transition between decks.", 11f, FusionStyle.MUTED))
+        val playlistActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        playlistActions.addView(actionButton("ADD TRACKS", FusionStyle.CYAN) { selectPlaylistTracks() },
+            LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(2), dp(8), dp(3), 0) })
+        playlistActions.addView(actionButton("PLAY AUTOMIX", FusionStyle.ORANGE) { startPlaylist() },
+            LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(3), dp(8), dp(2), 0) })
+        playlistActions.addView(actionButton("CLEAR", FusionStyle.PANEL2) { clearPlaylist() },
+            LinearLayout.LayoutParams(dp(76), dp(40)).apply { setMargins(dp(3), dp(8), dp(2), 0) })
+        library.addView(playlistActions, full())
+        playlistListLabel = text("Playlist is empty", 10f, FusionStyle.MUTED).apply { setPadding(0, dp(8), 0, 0) }
+        library.addView(playlistListLabel, full())
         page.addView(library, margin(0, 0, 0, 8))
         if (!isWideLayout()) page.addView(musicServicesPanel(), margin(0, 0, 0, 8))
         page.addView(text("DJ FUSION PRO  •  ORIGINAL INTERFACE", 9f, FusionStyle.MUTED, true).apply {
@@ -578,14 +602,102 @@ class MainActivity : Activity() {
         startActivityForResult(intent, 100 + deck)
     }
 
+    private fun selectPlaylistTracks() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        startActivityForResult(intent, 102)
+    }
+
+    private fun displayName(uri: Uri): String {
+        return try {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            } ?: (uri.lastPathSegment ?: "Audio track")
+        } catch (_: Exception) { uri.lastPathSegment ?: "Audio track" }
+    }
+
+    private fun refreshPlaylistLabel() {
+        playlistListLabel?.text = if (playlistNames.isEmpty()) "Playlist is empty"
+            else playlistNames.mapIndexed { i, name -> if (i == playlistIndex && playlistActive) "▶ $name" else "${i + 1}. $name" }
+                .joinToString(java.lang.System.lineSeparator())
+    }
+
+    private fun clearPlaylist() {
+        playlistActive = false
+        playlistTransitionTriggered = false
+        playlistPreloadedIndex = -1
+        playlistUris.clear()
+        playlistNames.clear()
+        refreshPlaylistLabel()
+        status.forEach { it?.text = "PLAYLIST CLEARED" }
+    }
+
+    private fun startPlaylist() {
+        if (playlistUris.isEmpty()) {
+            playlistListLabel?.text = "Add audio tracks first"
+            return
+        }
+        stopAutoMix("PLAYLIST STARTING")
+        playlistActive = true
+        playlistIndex = 0
+        playlistDeck = 0
+        playlistTransitionTriggered = false
+        playlistPreloadedIndex = -1
+        refreshPlaylistLabel()
+        loadAudio(playlistDeck, playlistUris[0], true)
+        if (playlistUris.size > 1) {
+            playlistPreloadedIndex = 1
+            loadAudio(1 - playlistDeck, playlistUris[1], false)
+        }
+    }
+
+    private fun onPlaylistTransitionComplete() {
+        if (!playlistActive) return
+        playlistIndex++
+        playlistDeck = 1 - playlistDeck
+        playlistTransitionTriggered = false
+        refreshPlaylistLabel()
+        val next = playlistIndex + 1
+        if (next <= playlistUris.lastIndex) {
+            playlistPreloadedIndex = next
+            loadAudio(1 - playlistDeck, playlistUris[next], false)
+        } else {
+            playlistPreloadedIndex = -1
+            if (playlistIndex >= playlistUris.lastIndex) playlistActive = false
+        }
+    }
+
     @Deprecated("Uses activity result callback for this initial prototype")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK || requestCode !in 100..101) return
+        if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == 102) {
+            val incoming = ArrayList<Uri>()
+            data.clipData?.let { clip ->
+                for (i in 0 until clip.itemCount) incoming.add(clip.getItemAt(i).uri)
+            } ?: data.data?.let { incoming.add(it) }
+            incoming.forEach { uri ->
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                playlistUris.add(uri)
+                playlistNames.add(displayName(uri))
+            }
+            refreshPlaylistLabel()
+            return
+        }
+        if (requestCode !in 100..101) return
         val deck = requestCode - 100
-        val uri: Uri = data?.data ?: return
+        val uri = data.data ?: return
+        try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+        loadAudio(deck, uri, true)
+    }
+
+    private fun loadAudio(deck: Int, uri: Uri, autoStart: Boolean) {
         try {
             players[deck]?.release()
+            players[deck] = null
             val player = MediaPlayer()
             player.setDataSource(this, uri)
             player.setOnPreparedListener {
@@ -593,27 +705,24 @@ class MainActivity : Activity() {
                 try { equalizers[deck]?.release() } catch (_: Exception) {}
                 try { bassEffects[deck]?.release() } catch (_: Exception) {}
                 try { reverbEffects[deck]?.release() } catch (_: Exception) {}
-                try {
-                    equalizers[deck] = Equalizer(0, it.audioSessionId).apply { enabled = true }
-                } catch (_: Exception) { equalizers[deck] = null }
+                try { equalizers[deck] = Equalizer(0, it.audioSessionId).apply { enabled = true } }
+                catch (_: Exception) { equalizers[deck] = null }
                 try {
                     bassEffects[deck] = BassBoost(0, it.audioSessionId).apply {
-                        setStrength(500.toShort())
-                        enabled = bassOn[deck]
+                        setStrength(500.toShort()); enabled = bassOn[deck]
                     }
                 } catch (_: Exception) { bassEffects[deck] = null }
                 try {
                     reverbEffects[deck] = PresetReverb(0, it.audioSessionId).apply {
-                        preset = PresetReverb.PRESET_MEDIUMROOM
-                        enabled = reverbOn[deck]
+                        preset = PresetReverb.PRESET_MEDIUMROOM; enabled = reverbOn[deck]
                     }
                 } catch (_: Exception) { reverbEffects[deck] = null }
-                it.start()
-                labels[deck]?.text = uri.lastPathSegment ?: "Audio track loaded"
+                labels[deck]?.text = displayName(uri)
                 bpmValues[deck] = "ANALYSING"
                 keyValues[deck] = "ANALYSING"
                 updateTrackStatus(deck, 0, it.duration)
                 progressBars[deck]?.progress = 0
+                if (autoStart) it.start()
                 applyMix()
                 analysisTokens[deck]++
                 val token = analysisTokens[deck]
@@ -630,6 +739,7 @@ class MainActivity : Activity() {
             }
             player.setOnErrorListener { _, _, _ ->
                 labels[deck]?.text = "Unable to play this file"
+                if (playlistActive && deck != playlistDeck) playlistPreloadedIndex = -1
                 true
             }
             player.prepareAsync()
@@ -728,6 +838,7 @@ class MainActivity : Activity() {
                     autoMixRunnable = null
                     status[autoMixFrom]?.text = "AUTOMIX • TRANSITION COMPLETE"
                     status[autoMixTo]?.text = "PLAYING • AUTOMIX COMPLETE"
+                    if (playlistActive) onPlaylistTransitionComplete()
                 } else {
                     handler.postDelayed(this, 50L)
                 }
