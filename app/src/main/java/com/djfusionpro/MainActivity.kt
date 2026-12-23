@@ -60,6 +60,12 @@ class MainActivity : Activity() {
     private val analysisTokens = intArrayOf(0, 0)
     private val handler = Handler(Looper.getMainLooper())
     private var crossfade = 0.5f
+    private var autoMixRunnable: Runnable? = null
+    private var autoMixActive = false
+    private var autoMixFrom = 0
+    private var autoMixTo = 1
+    private var autoMixStartTime = 0L
+    private val autoMixDurationMs = 10000L
     private val progressTask = object : Runnable {
         override fun run() {
             for (deck in 0..1) {
@@ -151,8 +157,6 @@ class MainActivity : Activity() {
             setBackgroundColor(FusionStyle.BG)
             addView(page)
         })
-    }
-
     }
 
     private fun deckPanel(deck: Int): View {
@@ -479,6 +483,9 @@ class MainActivity : Activity() {
         panel.addView(text("MASTER CROSSFADER", 8f, FusionStyle.MUTED, true).apply {
             gravity = Gravity.CENTER
         }, full())
+        panel.addView(actionButton("▶  AUTOMIX", FusionStyle.CYAN) {
+            startAutoMix()
+        }, margin(0, 10, 0, 0))
         panel.addView(text("Independent deck gain • smooth crossfader • per-deck EQ and effects",
             8f, FusionStyle.MUTED).apply {
             gravity = Gravity.CENTER
@@ -665,6 +672,73 @@ class MainActivity : Activity() {
         status[deck]?.text = if (reverbOn[deck]) "REVERB ON" else "REVERB OFF"
     }
 
+    private fun startAutoMix() {
+        if (autoMixActive) {
+            stopAutoMix("AUTOMIX STOPPED")
+            return
+        }
+        val a = players[0]
+        val b = players[1]
+        if (a == null || b == null) {
+            status.forEach { it?.text = "AUTOMIX NEEDS BOTH DECKS LOADED" }
+            return
+        }
+
+        val aPlaying = try { a.isPlaying } catch (_: Exception) { false }
+        val bPlaying = try { b.isPlaying } catch (_: Exception) { false }
+        autoMixFrom = when {
+            aPlaying && !bPlaying -> 0
+            bPlaying && !aPlaying -> 1
+            else -> 0
+        }
+        autoMixTo = 1 - autoMixFrom
+        autoMixStartTime = android.os.SystemClock.elapsedRealtime()
+        autoMixActive = true
+
+        try {
+            crossfade = if (autoMixFrom == 0) 0f else 1f
+            if (!aPlaying && !bPlaying) a.start()
+            val incoming = players[autoMixTo] ?: return
+            incoming.seekTo(0)
+            incoming.start()
+            applyMix()
+        } catch (_: Exception) {
+            stopAutoMix("AUTOMIX COULD NOT START")
+            return
+        }
+
+        status[autoMixFrom]?.text = "AUTOMIX • TRANSITIONING OUT"
+        status[autoMixTo]?.text = "AUTOMIX • TRANSITIONING IN"
+        val task = object : Runnable {
+            override fun run() {
+                if (!autoMixActive) return
+                val elapsed = android.os.SystemClock.elapsedRealtime() - autoMixStartTime
+                val fraction = (elapsed.toFloat() / autoMixDurationMs).coerceIn(0f, 1f)
+                crossfade = if (autoMixFrom == 0) fraction else 1f - fraction
+                applyMix()
+                if (fraction >= 1f) {
+                    try { players[autoMixFrom]?.pause() } catch (_: Exception) {}
+                    autoMixActive = false
+                    autoMixRunnable = null
+                    status[autoMixFrom]?.text = "AUTOMIX • TRANSITION COMPLETE"
+                    status[autoMixTo]?.text = "PLAYING • AUTOMIX COMPLETE"
+                } else {
+                    handler.postDelayed(this, 50L)
+                }
+            }
+        }
+        autoMixRunnable = task
+        handler.post(task)
+    }
+
+    private fun stopAutoMix(message: String) {
+        autoMixRunnable?.let { handler.removeCallbacks(it) }
+        autoMixRunnable = null
+        autoMixActive = false
+        status.forEach { it?.text = message }
+        applyMix()
+    }
+
     private fun applyMix() {
         val a = kotlin.math.cos(crossfade * Math.PI / 2.0).toFloat()
         val b = kotlin.math.sin(crossfade * Math.PI / 2.0).toFloat()
@@ -735,6 +809,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(progressTask)
+        autoMixRunnable?.let { handler.removeCallbacks(it) }
+        autoMixActive = false
         players.forEach { it?.release() }
         equalizers.forEach { try { it?.release() } catch (_: Exception) {} }
         bassEffects.forEach { try { it?.release() } catch (_: Exception) {} }
