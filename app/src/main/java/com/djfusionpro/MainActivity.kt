@@ -769,7 +769,12 @@ class MainActivity : Activity() {
             player.prepareAsync()
             labels[deck]?.text = "Loading track…"
         } catch (_: Exception) {
-            labels[deck]?.text = "Could not open audio file"
+            if (loadTokens[deck] == loadToken) {
+                try { pendingPlayers[deck]?.release() } catch (_: Exception) {}
+                pendingPlayers[deck] = null
+                labels[deck]?.text = "Could not open audio file"
+                if (playlistActive && deck != playlistDeck) playlistPreloadedIndex = -1
+            }
         }
     }
 
