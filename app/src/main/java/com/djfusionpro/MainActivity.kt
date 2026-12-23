@@ -41,6 +41,7 @@ private object FusionStyle {
 
 class MainActivity : Activity() {
     private val players = arrayOfNulls<MediaPlayer>(2)
+    private val pendingPlayers = arrayOfNulls<MediaPlayer>(2)
     private val labels = arrayOfNulls<TextView>(2)
     private val status = arrayOfNulls<TextView>(2)
     private val volumes = floatArrayOf(1f, 1f)
@@ -700,14 +701,17 @@ class MainActivity : Activity() {
         try {
             players[deck]?.release()
             players[deck] = null
+            pendingPlayers[deck]?.release()
+            pendingPlayers[deck] = null
             val player = MediaPlayer()
-            players[deck] = player
+            pendingPlayers[deck] = player
             player.setDataSource(this, uri)
             player.setOnPreparedListener {
-                if (loadTokens[deck] != loadToken || players[deck] !== player) {
+                if (loadTokens[deck] != loadToken || pendingPlayers[deck] !== player) {
                     try { it.release() } catch (_: Exception) {}
                     return@setOnPreparedListener
                 }
+                pendingPlayers[deck] = null
                 players[deck] = it
                 try { equalizers[deck]?.release() } catch (_: Exception) {}
                 try { bassEffects[deck]?.release() } catch (_: Exception) {}
@@ -753,7 +757,8 @@ class MainActivity : Activity() {
                 }.start()
             }
             player.setOnErrorListener { failedPlayer, _, _ ->
-                if (loadTokens[deck] == loadToken && players[deck] === failedPlayer) {
+                if (loadTokens[deck] == loadToken && pendingPlayers[deck] === failedPlayer) {
+                    pendingPlayers[deck] = null
                     labels[deck]?.text = "Unable to play this file"
                     if (playlistActive && deck != playlistDeck) playlistPreloadedIndex = -1
                     players[deck] = null
@@ -1030,6 +1035,7 @@ class MainActivity : Activity() {
         autoMixRunnable?.let { handler.removeCallbacks(it) }
         autoMixActive = false
         players.forEach { it?.release() }
+        pendingPlayers.forEach { try { it?.release() } catch (_: Exception) {} }
         recordViews.forEach { it?.setPlaying(false) }
         equalizers.forEach { try { it?.release() } catch (_: Exception) {} }
         bassEffects.forEach { try { it?.release() } catch (_: Exception) {} }
