@@ -68,7 +68,7 @@ class MainActivity : Activity() {
         page.addView(master, margin(0, 12, 0, 10))
 
         page.addView(deckPanel(0), margin(0, 0, 0, 10))
-        page.addView(mixerPanel(), margin(0, 0, 0, 10))
+        page.addView(mixerPanel(), margin(0, 0, 0, 10))\n        page.addView(featureModules(), margin(0, 0, 0, 10))
         page.addView(deckPanel(1), margin(0, 0, 0, 10))
 
         val library = column().apply {
@@ -171,20 +171,77 @@ class MainActivity : Activity() {
 
     private fun mixerPanel(): View {
         val panel = column().apply {
-            setPadding(dp(13), dp(11), dp(13), dp(12))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             setBackgroundColor(FusionStyle.PANEL2)
         }
-        panel.addView(text("CENTRAL MIXER", 11f, FusionStyle.TEXT, true), full())
-        val row = LinearLayout(this).apply {
+        val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        row.addView(text("A", 11f, FusionStyle.CYAN, true))
-        row.addView(SeekBar(this).apply {
+        heading.addView(text("4-CHANNEL MIXER", 12f, FusionStyle.TEXT, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(pill("CH 1–2 ACTIVE", FusionStyle.CYAN))
+        panel.addView(heading, full())
+
+        val strips = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        for (channel in 0..3) {
+            val active = channel < 2
+            val accent = if (channel % 2 == 0) FusionStyle.CYAN else FusionStyle.ORANGE
+            val strip = column().apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(7), dp(3), dp(7))
+                setBackgroundColor(if (active) FusionStyle.PANEL else FusionStyle.BG)
+                alpha = if (active) 1f else 0.48f
+            }
+            strip.addView(text("CH ${channel + 1}", 10f, accent, true).apply {
+                gravity = Gravity.CENTER
+            }, full())
+            strip.addView(text(if (active) (if (channel == 0) "DECK A" else "DECK B") else "EXPANSION",
+                7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, margin(0, 3, 0, 2))
+            listOf("GAIN", "HI", "MID", "LOW").forEach { label ->
+                strip.addView(text(label, 8f, FusionStyle.MUTED, true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(5), 0, 0)
+                }, full())
+                if (label == "GAIN" && active) {
+                    strip.addView(SeekBar(this).apply {
+                        max = 100
+                        progress = 100
+                        progressTintList = android.content.res.ColorStateList.valueOf(accent)
+                        thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                                volumes[channel] = value / 100f
+                                applyMix()
+                            }
+                            override fun onStartTrackingTouch(bar: SeekBar?) {}
+                            override fun onStopTrackingTouch(bar: SeekBar?) {}
+                        })
+                    }, LinearLayout.LayoutParams(-1, dp(24)))
+                } else {
+                    strip.addView(text("—", 10f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER }, full())
+                }
+            }
+            strips.addView(strip, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            })
+        }
+        panel.addView(strips, full())
+
+        val cross = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        cross.addView(text("A", 11f, FusionStyle.CYAN, true))
+        cross.addView(SeekBar(this).apply {
             max = 100
             progress = 50
             progressTintList = android.content.res.ColorStateList.valueOf(FusionStyle.CYAN)
-            thumbTintList = android.content.res.ColorStateList.valueOf(FusionStyle.CYAN)
+            thumbTintList = android.content.res.ColorStateList.valueOf(FusionStyle.TEXT)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                     crossfade = value / 100f
@@ -194,14 +251,49 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
         }, LinearLayout.LayoutParams(0, dp(40), 1f))
-        row.addView(text("B", 11f, FusionStyle.ORANGE, true))
-        panel.addView(row, full())
-        panel.addView(text("CROSSFADER", 9f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
-        val hint = text("3-BAND EQ  •  FILTER  •  FX", 9f, FusionStyle.MUTED, true).apply {
+        cross.addView(text("B", 11f, FusionStyle.ORANGE, true))
+        panel.addView(cross, margin(0, 7, 0, 0))
+        panel.addView(text("MASTER CROSSFADER", 8f, FusionStyle.MUTED, true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
+        }, full())
+        panel.addView(text("EQ, channel filters and FX controls are planned for the next engine stage.",
+            8f, FusionStyle.MUTED).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, 0)
+        }, full())
+        return panel
+    }
+
+    private fun featureModules(): View {
+        val panel = column().apply {
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            setBackgroundColor(FusionStyle.PANEL)
         }
-        panel.addView(hint, full())
+        panel.addView(text("PERFORMANCE MODULES", 11f, FusionStyle.TEXT, true), full())
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        listOf("FX", "SAMPLER", "STEMS", "VIDEO").forEachIndexed { index, title ->
+            val accent = when (index) {
+                0 -> 0xFFCB78FF.toInt()
+                1 -> FusionStyle.CYAN
+                2 -> FusionStyle.ORANGE
+                else -> 0xFF8EA8FF.toInt()
+            }
+            row.addView(column().apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(10), dp(3), dp(8))
+                setBackgroundColor(FusionStyle.PANEL2)
+                addView(text(title, 9f, accent, true).apply { gravity = Gravity.CENTER })
+                addView(text("COMING NEXT", 7f, FusionStyle.MUTED).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(4), 0, 0)
+                })
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                setMargins(dp(2), dp(7), dp(2), 0)
+            })
+        }
+        panel.addView(row, full())
         return panel
     }
 
