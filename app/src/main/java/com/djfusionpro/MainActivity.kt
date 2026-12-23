@@ -297,6 +297,65 @@ class MainActivity : Activity() {
             })
         }
         panel.addView(pitchBars[deck], full())
+
+        // Keep loops and performance pads visible on each main deck.
+        val loopRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        loopRow.addView(actionButton("IN", FusionStyle.PANEL2) {
+            loopIns[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
+            status[deck]?.text = "LOOP IN SET"
+        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
+        loopRow.addView(actionButton("OUT", FusionStyle.PANEL2) {
+            loopOuts[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
+            if (loopOuts[deck] <= loopIns[deck]) status[deck]?.text = "OUT MUST FOLLOW IN"
+            else { loopEnabled[deck] = true; status[deck]?.text = "LOOP ACTIVE" }
+        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
+        loopRow.addView(actionButton(if (loopEnabled[deck]) "LOOP ON" else "LOOP 4s", accent) {
+            loopEnabled[deck] = !loopEnabled[deck]
+            if (loopEnabled[deck] && (loopIns[deck] < 0L || loopOuts[deck] <= loopIns[deck])) {
+                loopIns[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
+                loopOuts[deck] = loopIns[deck] + 4000L
+            }
+            status[deck]?.text = if (loopEnabled[deck]) "LOOP ACTIVE" else "LOOP OFF"
+            buildInterface()
+        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
+        panel.addView(loopRow, full())
+
+        panel.addView(text("PERFORMANCE PADS • HOT CUES", 8f, FusionStyle.MUTED, true).apply {
+            setPadding(dp(2), dp(6), 0, dp(2))
+        }, full())
+        val pads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (cue in 0..3) {
+            pads.addView(actionButton("CUE ${cue + 1}", if (hotCues[deck][cue] >= 0L) accent else FusionStyle.PANEL2) {
+                val player = players[deck]
+                if (player == null) status[deck]?.text = "LOAD A TRACK FIRST"
+                else if (hotCues[deck][cue] < 0L) {
+                    hotCues[deck][cue] = player.currentPosition.toLong()
+                    status[deck]?.text = "CUE ${cue + 1} STORED"
+                } else {
+                    player.seekTo(hotCues[deck][cue].toInt())
+                    status[deck]?.text = "JUMPED TO CUE ${cue + 1}"
+                }
+            }, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            })
+        }
+        panel.addView(pads, full())
+
+        val fxRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fxRow.addView(actionButton(if (bassOn[deck]) "BASS FX ON" else "BASS FX", FusionStyle.PANEL2) {
+            toggleBass(deck)
+            (it as Button).text = if (bassOn[deck]) "BASS FX ON" else "BASS FX"
+        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
+        fxRow.addView(actionButton(if (reverbOn[deck]) "REVERB ON" else "REVERB", FusionStyle.PANEL2) {
+            toggleReverb(deck)
+            (it as Button).text = if (reverbOn[deck]) "REVERB ON" else "REVERB"
+        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
+        fxRow.addView(actionButton(if (keyLock[deck]) "KEY LOCK" else "KEY UNLOCK", accent) {
+            keyLock[deck] = !keyLock[deck]
+            applyPitch(deck)
+            (it as Button).text = if (keyLock[deck]) "KEY LOCK" else "KEY UNLOCK"
+        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
+        panel.addView(fxRow, full())
         return panel
     }
 
