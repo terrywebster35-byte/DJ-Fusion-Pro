@@ -67,6 +67,7 @@ class MainActivity : Activity() {
     private val beatOffsetsMs = longArrayOf(0L, 0L)
     private val keyValues = arrayOf("—", "—")
     private val analysisTokens = intArrayOf(0, 0)
+    private val loadTokens = intArrayOf(0, 0)
     private val handler = Handler(Looper.getMainLooper())
     private var crossfade = 0.5f
     private var masterDeck = 0
@@ -694,12 +695,19 @@ class MainActivity : Activity() {
     }
 
     private fun loadAudio(deck: Int, uri: Uri, autoStart: Boolean) {
+        val loadToken = ++loadTokens[deck]
+        analysisTokens[deck]++
         try {
             players[deck]?.release()
             players[deck] = null
             val player = MediaPlayer()
+            players[deck] = player
             player.setDataSource(this, uri)
             player.setOnPreparedListener {
+                if (loadTokens[deck] != loadToken || players[deck] !== player) {
+                    try { it.release() } catch (_: Exception) {}
+                    return@setOnPreparedListener
+                }
                 players[deck] = it
                 try { equalizers[deck]?.release() } catch (_: Exception) {}
                 try { bassEffects[deck]?.release() } catch (_: Exception) {}
@@ -744,9 +752,13 @@ class MainActivity : Activity() {
                     }
                 }.start()
             }
-            player.setOnErrorListener { _, _, _ ->
-                labels[deck]?.text = "Unable to play this file"
-                if (playlistActive && deck != playlistDeck) playlistPreloadedIndex = -1
+            player.setOnErrorListener { failedPlayer, _, _ ->
+                if (loadTokens[deck] == loadToken && players[deck] === failedPlayer) {
+                    labels[deck]?.text = "Unable to play this file"
+                    if (playlistActive && deck != playlistDeck) playlistPreloadedIndex = -1
+                    players[deck] = null
+                    try { failedPlayer.release() } catch (_: Exception) {}
+                }
                 true
             }
             player.prepareAsync()
@@ -1010,6 +1022,10 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        for (deck in 0..1) {
+            loadTokens[deck]++
+            analysisTokens[deck]++
+        }
         handler.removeCallbacks(progressTask)
         autoMixRunnable?.let { handler.removeCallbacks(it) }
         autoMixActive = false
