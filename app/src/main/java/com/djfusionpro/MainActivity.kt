@@ -44,7 +44,8 @@ class MainActivity : Activity() {
     private val loopOuts = longArrayOf(-1L, -1L)
     private val loopEnabled = booleanArrayOf(false, false)
     private val equalizers = arrayOfNulls<Equalizer>(2)
-    private val progressBars = arrayOfNulls<SeekBar>(2)\n    private val waveforms = arrayOfNulls<WaveformView>(2)
+    private val progressBars = arrayOfNulls<SeekBar>(2)
+    private val waveforms = arrayOfNulls<WaveformView>(2)
     private val pitchBars = arrayOfNulls<SeekBar>(2)
     private val hotCues = Array(2) { LongArray(4) { -1L } }
     private val keyLock = booleanArrayOf(true, true)
@@ -117,6 +118,7 @@ class MainActivity : Activity() {
         library.addView(text("MUSIC LIBRARY", 12f, FusionStyle.TEXT, true))
         library.addView(text("Load tracks from your device using either deck's LOAD button.", 11f, FusionStyle.MUTED))
         page.addView(library, margin(0, 0, 0, 8))
+        page.addView(musicServicesPanel(), margin(0, 0, 0, 8))
         page.addView(text("DJ FUSION PRO  •  ORIGINAL INTERFACE", 9f, FusionStyle.MUTED, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
@@ -153,7 +155,12 @@ class MainActivity : Activity() {
         status[deck] = text("00:00  /  --:--       BPM --.-       KEY --", 10f, FusionStyle.MUTED)
         panel.addView(status[deck], full())
 
-        val waveform = WaveformView(this, accent) {\n            val p = players[deck]\n            if (p != null) p.currentPosition.toLong() else 0L\n        }\n        waveforms[deck] = waveform\n        panel.addView(waveform, LinearLayout.LayoutParams(-1, dp(58)).apply {
+        val waveform = WaveformView(this, accent) {
+            val p = players[deck]
+            if (p != null) p.currentPosition.toLong() else 0L
+        }
+        waveforms[deck] = waveform
+        panel.addView(waveform, LinearLayout.LayoutParams(-1, dp(58)).apply {
             topMargin = dp(9)
             bottomMargin = dp(8)
         })
@@ -490,6 +497,43 @@ class MainActivity : Activity() {
         return panel
     }
 
+    private fun musicServicesPanel(): View {
+        val panel = column().apply {
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+            setBackgroundColor(FusionStyle.PANEL)
+        }
+        panel.addView(text("MUSIC SERVICES", 12f, FusionStyle.TEXT, true), full())
+        panel.addView(text("Open a provider to sign in. In-app playback and deck loading require approved DJ access.", 9f, FusionStyle.MUTED), margin(0, 4, 0, 8))
+        val services = listOf(
+            Triple("Spotify", "https://open.spotify.com/", "MUSIC LIBRARY"),
+            Triple("Apple Music", "https://music.apple.com/", "MUSIC LIBRARY"),
+            Triple("YouTube Music", "https://music.youtube.com/", "MUSIC LIBRARY"),
+            Triple("Amazon Music", "https://music.amazon.co.uk/", "MUSIC LIBRARY"),
+            Triple("TIDAL", "https://tidal.com/", "HI-FI CATALOG"),
+            Triple("Beatport Streaming", "https://stream.beatport.com/", "DJ STREAMING"),
+            Triple("SoundCloud", "https://soundcloud.com/", "CREATOR CATALOG"),
+            Triple("Deezer", "https://www.deezer.com/", "MUSIC LIBRARY")
+        )
+        services.forEach { service ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), dp(5), dp(5), dp(5))
+                setBackgroundColor(FusionStyle.PANEL2)
+            }
+            val info = column()
+            info.addView(text(service.first, 11f, FusionStyle.TEXT, true))
+            info.addView(text(service.third + "  •  OPEN PROVIDER", 7f, FusionStyle.MUTED))
+            row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(actionButton("OPEN", FusionStyle.CYAN) {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(service.second))) } catch (_: Exception) {}
+            }, LinearLayout.LayoutParams(dp(76), dp(36)))
+            panel.addView(row, margin(0, 3, 0, 3))
+        }
+        panel.addView(text("Sign-in currently opens the official service. In-app account linking and direct deck playback are not implemented yet and depend on provider approval.", 8f, FusionStyle.MUTED), margin(0, 7, 0, 0))
+        return panel
+    }
+
     private fun selectAudio(deck: Int) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -756,7 +800,7 @@ private class WaveformView(
         paint.strokeWidth = dp(1).toFloat()
         canvas.drawLine(0f, mid, width.toFloat(), mid, paint)
         paint.color = 0xFFFFFFFF.toInt()
-        paint.strokeWidth = dp(1.5f).toFloat()
+        paint.strokeWidth = (1.5f * resources.displayMetrics.density).toInt().toFloat()
         canvas.drawLine(width * 0.5f, 0f, width * 0.5f, height.toFloat(), paint)
     }
 
