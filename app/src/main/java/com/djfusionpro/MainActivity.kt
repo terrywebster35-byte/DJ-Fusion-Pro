@@ -225,7 +225,8 @@ class MainActivity : Activity() {
 
         val waveform = WaveformView(this, accent,
             { players[deck]?.currentPosition?.toLong() ?: 0L },
-            { try { players[deck]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } })
+            { try { players[deck]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
+            { target -> try { players[deck]?.seekTo(target.toInt()) } catch (_: Exception) {} })
         waveforms[deck] = waveform
         panel.addView(waveform, LinearLayout.LayoutParams(-1, dp(58)).apply {
             topMargin = dp(9)
@@ -1054,7 +1055,8 @@ private class WaveformView(
     context: android.content.Context,
     private val accent: Int,
     private val positionMs: () -> Long,
-    private val durationMs: () -> Long
+    private val durationMs: () -> Long,
+    private val seekToMs: (Long) -> Unit
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     @Volatile private var peaks = FloatArray(0)
@@ -1063,6 +1065,26 @@ private class WaveformView(
         invalidate()
     }
     fun refresh() = invalidate()
+
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        when (event.action) {
+            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                val duration = durationMs()
+                if (duration > 0L && width > 0) {
+                    val progress = (positionMs().toFloat() / duration).coerceIn(0f, 1f)
+                    val visibleFraction = 0.24f
+                    val start = (progress - visibleFraction / 2f).coerceIn(0f, 1f - visibleFraction)
+                    val target = start + (event.x / width).coerceIn(0f, 1f) * visibleFraction
+                    seekToMs((target * duration).toLong())
+                }
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP -> { performClick(); return true }
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -1078,28 +1100,33 @@ private class WaveformView(
         }
         val duration = durationMs().coerceAtLeast(1L)
         val progress = (positionMs().coerceIn(0L, duration).toFloat() / duration).coerceIn(0f, 1f)
+        val visibleFraction = 0.24f
+        val start = (progress - visibleFraction / 2f).coerceIn(0f, 1f - visibleFraction)
         val count = data.size
         val step = width.toFloat() / count
-        val barWidth = (step * 0.78f).coerceAtLeast(1f)
-        val playedCount = (progress * count).toInt()
-        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF263448.toInt() }
-        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), dp(4).toFloat(), dp(4).toFloat(), background)
+        val barWidth = (step * 0.82f).coerceAtLeast(1f)
         for (i in data.indices) {
-            val amp = data[i].coerceIn(0.025f, 1f)
+            val trackProgress = start + (i.toFloat() / count) * visibleFraction
+            val source = (trackProgress * (data.size - 1)).toInt().coerceIn(0, data.lastIndex)
+            val amp = data[source].coerceIn(0.015f, 1f)
             val h = (height * 0.44f * amp).coerceAtLeast(dp(1).toFloat())
             val x = i * step + (step - barWidth) / 2f
-            paint.color = if (i < playedCount) 0xFFEAF7FF.toInt() else accent
+            paint.color = if (trackProgress <= progress) 0xFFEAF7FF.toInt() else accent
             canvas.drawRoundRect(RectF(x, mid - h, x + barWidth, mid + h), dp(1).toFloat(), dp(1).toFloat(), paint)
         }
-        paint.color = 0xFF101722.toInt()
-        paint.strokeWidth = dp(1).toFloat()
-        canvas.drawLine(progress * width, 0f, progress * width, height.toFloat(), paint)
+        // Fixed centre playhead: the waveform scrolls beneath it as the track plays.
         paint.color = 0xFFFFFFFF.toInt()
         paint.strokeWidth = dp(2).toFloat()
-        canvas.drawLine(progress * width, 0f, progress * width, height.toFloat(), paint)
-        paint.color = 0xFF8D9AAF.toInt()
+        canvas.drawLine(width / 2f, 0f, width / 2f, height.toFloat(), paint)
+        paint.color = 0xFF263448.toInt()
         paint.strokeWidth = dp(1).toFloat()
         canvas.drawLine(0f, mid, width.toFloat(), mid, paint)
+        paint.color = 0xFF8D9AAF.toInt()
+        paint.textSize = dp(8).toFloat()
+        paint.textAlign = Paint.Align.LEFT
+        canvas.drawText("−", dp(4).toFloat(), dp(10).toFloat(), paint)
+        paint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("+", width - dp(4).toFloat(), dp(10).toFloat(), paint)
     }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
