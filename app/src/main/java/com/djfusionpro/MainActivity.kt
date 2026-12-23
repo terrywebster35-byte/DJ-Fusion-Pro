@@ -190,11 +190,11 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.TOP
         }
-        performance.addView(compactDeckPanel(0),
+        performance.addView(deckPanel(0),
             LinearLayout.LayoutParams(0, -2, 1.12f).apply { setMargins(0, 0, dp(3), 0) })
         performance.addView(mixerPanel(),
             LinearLayout.LayoutParams(0, -2, 0.76f).apply { setMargins(dp(2), 0, dp(2), 0) })
-        performance.addView(compactDeckPanel(1),
+        performance.addView(deckPanel(1),
             LinearLayout.LayoutParams(0, -2, 1.12f).apply { setMargins(dp(3), 0, 0, 0) })
         page.addView(performance, full())
 
@@ -390,15 +390,6 @@ class MainActivity : Activity() {
         status[deck] = text("00:00 / --:--   •   BPM —   •   KEY —", 10f, FusionStyle.MUTED)
         panel.addView(status[deck], full())
 
-        val waveform = WaveformView(this, accent,
-            { players[deck]?.currentPosition?.toLong() ?: 0L },
-            { try { players[deck]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
-            { target -> try { players[deck]?.seekTo(target.toInt()) } catch (_: Exception) {} })
-        waveforms[deck] = waveform
-        panel.addView(waveform, LinearLayout.LayoutParams(-1, dp(58)).apply {
-            topMargin = dp(9)
-            bottomMargin = dp(8)
-        })
 
         val seek = SeekBar(this).apply {
             max = 1000
