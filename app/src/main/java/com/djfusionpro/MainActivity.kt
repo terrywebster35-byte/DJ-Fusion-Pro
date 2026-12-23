@@ -654,9 +654,11 @@ class MainActivity : Activity() {
             listOf("BASS", "MID", "TREBLE").forEachIndexed { band, label ->
                 val control = column().apply { gravity = Gravity.CENTER }
                 control.addView(text(label, 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
-                control.addView(VerticalFaderView(this, accent, 50) { value ->
+                control.addView(RotaryEqKnobView(this, accent, 50) { value ->
+                    // Left = fully cut, centre = flat/normal, right = boost.
                     setEqBand(deck, band, ((value - 50) * 30).coerceIn(-1500, 1500))
-                }, LinearLayout.LayoutParams(dp(30), dp(82)).apply { gravity = Gravity.CENTER; topMargin = dp(3) })
+                }, LinearLayout.LayoutParams(dp(43), dp(43)).apply { gravity = Gravity.CENTER; topMargin = dp(3) })
+                control.addView(text("OFF   NORMAL   HIGH", 5f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER; maxLines = 1 }, full())
                 eqRow.addView(control, LinearLayout.LayoutParams(0, -2, 1f))
             }
             strip.addView(eqRow, full())
@@ -1178,6 +1180,70 @@ class MainActivity : Activity() {
         reverbEffects.forEach { try { it?.release() } catch (_: Exception) {} }
         super.onDestroy()
     }
+}
+
+private class RotaryEqKnobView(
+    context: android.content.Context,
+    private val accent: Int,
+    initial: Int,
+    private val onValue: (Int) -> Unit
+) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var value = initial.coerceIn(0, 100)
+    private var lastY = 0f
+    private fun setFromTouch(y: Float) {
+        value = (value + ((lastY - y) / dp(1).toFloat() * 0.8f).toInt()).coerceIn(0, 100)
+        lastY = y
+        onValue(value)
+        invalidate()
+    }
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        when (event.action) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                lastY = event.y
+                parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                setFromTouch(event.y)
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                performClick()
+                return true
+            }
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = minOf(width, height) * 0.39f
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(3).toFloat()
+        paint.color = 0xFF354255.toInt()
+        canvas.drawArc(cx - radius, cy - radius, cx + radius, cy + radius, 135f, 270f, false, paint)
+        paint.color = accent
+        canvas.drawArc(cx - radius, cy - radius, cx + radius, cy + radius, 135f, 270f * value / 100f, false, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFF263244.toInt()
+        canvas.drawCircle(cx, cy, radius * 0.78f, paint)
+        paint.color = 0xFF0A1019.toInt()
+        canvas.drawCircle(cx, cy, radius * 0.61f, paint)
+        val angle = Math.toRadians((135.0 + 270.0 * value / 100.0))
+        val inner = radius * 0.18f
+        val outer = radius * 0.55f
+        paint.color = 0xFFF4F7FC.toInt()
+        paint.strokeWidth = dp(2).toFloat()
+        canvas.drawLine(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner,
+            cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = accent
+        canvas.drawCircle(cx, cy, dp(2).toFloat(), paint)
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
 
 private class VerticalFaderView(
