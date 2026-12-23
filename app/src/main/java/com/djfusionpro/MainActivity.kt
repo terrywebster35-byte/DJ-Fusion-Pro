@@ -25,6 +25,8 @@ import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.ScrollView
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 private object FusionStyle {
     const val BG = 0xFF080B12.toInt()
