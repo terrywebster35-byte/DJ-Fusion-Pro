@@ -863,6 +863,9 @@ class MainActivity : Activity() {
         }, margin(0, 5, 0, 1))
         master.addView(RotaryEqKnobView(this, FusionStyle.TEXT, 65) { }, LinearLayout.LayoutParams(dp(42), dp(42)))
         channels.addView(master, LinearLayout.LayoutParams(0, -2, 1.05f))
+        // Keep Deck B's channel strip on the right, beside Deck B; master controls sit centrally.
+        channels.removeView(master)
+        channels.addView(master, 1, LinearLayout.LayoutParams(0, -2, 1.05f))
         panel.addView(channels, full())
 
         val cross = column().apply {
