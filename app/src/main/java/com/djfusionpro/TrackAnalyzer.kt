@@ -7,14 +7,16 @@ import android.media.MediaFormat
 import android.net.Uri
 import kotlin.math.*
 
-data class TrackAnalysis(val bpm: Double?, val musicalKey: String?, val waveform: FloatArray = FloatArray(0))
+data class TrackAnalysis(val bpm: Double?, val musicalKey: String?, val waveform: FloatArray = FloatArray(0), val beatOffsetMs: Long = 0L)
 
 object TrackAnalyzer {
     fun analyze(context: Context, uri: Uri): TrackAnalysis {
         val samples = decode(context, uri)
-        if (samples.size < 11025 * 8) return TrackAnalysis(null, null, buildWaveform(samples))
+        if (samples.size < 11025 * 8) return TrackAnalysis(null, null, buildWaveform(samples), 0L)
         val analysisSamples = if (samples.size > 11025 * 60) samples.copyOfRange(0, 11025 * 60) else samples
-        return TrackAnalysis(detectBpm(analysisSamples), detectKey(analysisSamples), buildWaveform(samples))
+        val bpm = detectBpm(analysisSamples)
+        val phase = bpm?.let { detectBeatOffset(analysisSamples, it) } ?: 0L
+        return TrackAnalysis(bpm, detectKey(analysisSamples), buildWaveform(samples), phase)
     }
 
     private fun decode(context: Context, uri: Uri): FloatArray {
@@ -152,6 +154,48 @@ object TrackAnalyzer {
         while (bpm < 70.0) bpm *= 2.0
         while (bpm > 180.0) bpm /= 2.0
         return if (bpm in 70.0..180.0) (bpm * 10.0).roundToInt() / 10.0 else null
+    }
+
+
+    // Estimate the track's first strong beat phase from the onset envelope.
+    // This is a practical beat-grid anchor, not a manually corrected DJ beat grid.
+    private fun detectBeatOffset(x: FloatArray, bpm: Double): Long {
+        val rate = 11025
+        val frame = 1024
+        val hop = 512
+        val energy = ArrayList<Double>()
+        var offset = 0
+        while (offset + frame < x.size) {
+            var sum = 0.0
+            for (i in 0 until frame) {
+                val v = x[offset + i].toDouble()
+                sum += v * v
+            }
+            energy.add(sqrt(sum / frame))
+            offset += hop
+        }
+        if (energy.size < 8) return 0L
+        val novelty = DoubleArray(energy.size)
+        for (i in 1 until energy.size) novelty[i] = max(0.0, energy[i] - energy[i - 1])
+        val period = (60.0 * rate / (hop * bpm)).roundToInt().coerceAtLeast(1)
+        val search = min(period, novelty.size)
+        var bestPhase = 0
+        var bestScore = Double.NEGATIVE_INFINITY
+        for (phase in 0 until search) {
+            var score = 0.0
+            var count = 0
+            var i = phase
+            while (i < novelty.size) {
+                score += novelty[i]
+                count++
+                i += period
+            }
+            if (count > 0 && score / count > bestScore) {
+                bestScore = score / count
+                bestPhase = phase
+            }
+        }
+        return (bestPhase.toLong() * hop * 1000L / rate).coerceAtLeast(0L)
     }
 
     private fun detectKey(x: FloatArray): String? {
