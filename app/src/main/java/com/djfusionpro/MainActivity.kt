@@ -420,14 +420,6 @@ class MainActivity : Activity() {
         top.addView(pill(if (deck == 0) "LEFT" else "RIGHT", accent))
         panel.addView(top, full())
 
-        val record = RecordView(this, accent, if (deck == 0) "A" else "B")
-        recordViews[deck] = record
-        panel.addView(record, LinearLayout.LayoutParams(dp(132), dp(132)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dp(10)
-            bottomMargin = dp(5)
-        })
-
         labels[deck] = text("No track loaded", 13f, FusionStyle.TEXT, true).apply {
             setPadding(0, dp(8), 0, dp(2))
             maxLines = 1
@@ -475,13 +467,13 @@ class MainActivity : Activity() {
                     player.seekTo(target)
                 } catch (_: Exception) {}
             }
-        }, LinearLayout.LayoutParams(dp(112), dp(112)))
+        }, LinearLayout.LayoutParams(dp(132), dp(132)))
         val right = column().apply { setPadding(dp(8), 0, 0, 0) }
         val primary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         primary.addView(actionButton("LOAD", accent) { selectAudio(deck) },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(2), 0, dp(3), 0) })
-        primary.addView(actionButton("▶  PLAY", FusionStyle.PANEL2) { toggle(deck) },
-            LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(3), 0, dp(2), 0) })
+        primary.addView(actionButton("▶  PLAY", accent) { toggle(deck) },
+            LinearLayout.LayoutParams(0, dp(50), 1.25f).apply { setMargins(dp(3), 0, dp(2), 0) })
         right.addView(primary, full())
         val secondary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         secondary.addView(actionButton("SYNC", accent) { syncDeck(deck) },
@@ -749,13 +741,14 @@ class MainActivity : Activity() {
             strip.addView(text(if (deck == 0) "CHANNEL A" else "CHANNEL B", 8f, accent, true).apply { gravity = Gravity.CENTER }, full())
             val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
             listOf("BASS", "MID", "TREBLE").forEachIndexed { band, label ->
-                val control = column().apply { gravity = Gravity.CENTER }
-                control.addView(text(label, 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
-                control.addView(RotaryEqKnobView(this, accent, 50) { value ->
-                    // Left = fully cut, centre = flat/normal, right = boost.
+                val control = column().apply { gravity = Gravity.CENTER; setPadding(dp(2), dp(2), dp(2), dp(2)) }
+                control.addView(text(label, 8f, accent, true).apply { gravity = Gravity.CENTER }, full())
+                control.addView(text("BOOST", 6f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER }, full())
+                control.addView(VerticalFaderView(this, accent, 50) { value ->
+                    // Bottom = cut/off, centre = flat, top = boost.
                     setEqBand(deck, band, ((value - 50) * 30).coerceIn(-1500, 1500))
-                }, LinearLayout.LayoutParams(dp(43), dp(43)).apply { gravity = Gravity.CENTER; topMargin = dp(3) })
-                control.addView(text("OFF   NORMAL   HIGH", 5f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER; maxLines = 1 }, full())
+                }, LinearLayout.LayoutParams(dp(34), dp(86)).apply { gravity = Gravity.CENTER; topMargin = dp(2); bottomMargin = dp(2) })
+                control.addView(text("OFF", 6f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER }, full())
                 eqRow.addView(control, LinearLayout.LayoutParams(0, -2, 1f))
             }
             strip.addView(eqRow, full())
