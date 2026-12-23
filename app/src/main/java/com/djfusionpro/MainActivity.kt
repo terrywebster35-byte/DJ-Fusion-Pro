@@ -187,7 +187,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        controls.addView(JogWheelView(this, accent), LinearLayout.LayoutParams(dp(112), dp(112)))
+        controls.addView(JogWheelView(this, accent) { deltaMs ->
+            val player = players[deck] ?: return@JogWheelView
+            try {
+                val target = (player.currentPosition + deltaMs.toInt()).coerceIn(0, player.duration)
+                player.seekTo(target)
+            } catch (_: Exception) {}
+        }, LinearLayout.LayoutParams(dp(112), dp(112)))
         val right = column().apply {
             setPadding(dp(12), 0, 0, 0)
         }
@@ -636,8 +642,37 @@ class MainActivity : Activity() {
     }
 }
 
-private class JogWheelView(context: android.content.Context, private val accent: Int) : View(context) {
+private class JogWheelView(
+    context: android.content.Context,
+    private val accent: Int,
+    private val onScrub: (Float) -> Unit
+) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var lastX = 0f
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        when (event.action) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                lastX = event.x
+                parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val delta = event.x - lastX
+                lastX = event.x
+                onScrub(delta * 45f)
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                performClick()
+                return true
+            }
+        }
+        return true
+    }
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
