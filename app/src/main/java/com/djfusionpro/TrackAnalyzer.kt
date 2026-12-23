@@ -7,13 +7,13 @@ import android.media.MediaFormat
 import android.net.Uri
 import kotlin.math.*
 
-data class TrackAnalysis(val bpm: Double?, val musicalKey: String?)
+data class TrackAnalysis(val bpm: Double?, val musicalKey: String?, val waveform: FloatArray = FloatArray(0))
 
 object TrackAnalyzer {
     fun analyze(context: Context, uri: Uri): TrackAnalysis {
         val samples = decode(context, uri)
-        if (samples.size < 11025 * 8) return TrackAnalysis(null, null)
-        return TrackAnalysis(detectBpm(samples), detectKey(samples))
+        if (samples.size < 11025 * 8) return TrackAnalysis(null, null, buildWaveform(samples))
+        return TrackAnalysis(detectBpm(samples), detectKey(samples), buildWaveform(samples))
     }
 
     private fun decode(context: Context, uri: Uri): FloatArray {
@@ -94,6 +94,26 @@ object TrackAnalyzer {
             try { codec?.release() } catch (_: Exception) {}
             extractor.release()
         }
+    }
+
+    private fun buildWaveform(samples: FloatArray, bins: Int = 720): FloatArray {
+        if (samples.isEmpty()) return FloatArray(0)
+        val result = FloatArray(bins)
+        for (bin in 0 until bins) {
+            val start = (bin.toLong() * samples.size / bins).toInt()
+            val end = (((bin + 1L) * samples.size / bins).toInt()).coerceAtLeast(start + 1).coerceAtMost(samples.size)
+            var peak = 0f
+            var sum = 0.0
+            for (i in start until end) {
+                val value = abs(samples[i])
+                if (value > peak) peak = value
+                sum += value.toDouble()
+            }
+            val average = (sum / (end - start).coerceAtLeast(1)).toFloat()
+            // Blend peak and average so transients remain visible without making quiet passages disappear.
+            result[bin] = (peak * 0.72f + average * 0.28f).coerceIn(0.015f, 1f)
+        }
+        return result
     }
 
     private fun detectBpm(x: FloatArray): Double? {
