@@ -166,6 +166,7 @@ class MainActivity : Activity() {
             decks.addView(deckPanel(0), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(5), dp(8)) })
             decks.addView(deckPanel(1), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(5), 0, 0, dp(8)) })
             page.addView(decks, full())
+            page.addView(crossfaderPanel(), margin(0, 0, 0, 8))
             page.addView(mixerPanel(), margin(0, 0, 0, 8))
             page.addView(featureModules(), margin(0, 0, 0, 8))
         } else {
@@ -480,6 +481,37 @@ class MainActivity : Activity() {
         return panel
     }
 
+    private fun crossfaderPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(3), dp(12), dp(3))
+            setBackgroundColor(FusionStyle.PANEL2)
+        }
+        panel.addView(text("A", 11f, FusionStyle.CYAN, true))
+        panel.addView(SeekBar(this).apply {
+            max = 100
+            progress = (crossfade * 100).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(FusionStyle.CYAN)
+            thumbTintList = android.content.res.ColorStateList.valueOf(FusionStyle.TEXT)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) { crossfade = value / 100f; applyMix() }
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+            setMargins(dp(12), 0, dp(12), 0)
+        })
+        panel.addView(text("B", 11f, FusionStyle.ORANGE, true))
+        panel.addView(text("CROSSFADER", 8f, FusionStyle.MUTED, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), 0, 0, 0)
+        })
+        return panel
+    }
+
     private fun mixerPanel(): View {
         val panel = column().apply {
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -529,30 +561,6 @@ class MainActivity : Activity() {
         }
         panel.addView(channels, full())
 
-        val cross = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(5), dp(5), dp(5), dp(2))
-        }
-        cross.addView(text("A", 11f, FusionStyle.CYAN, true))
-        cross.addView(SeekBar(this).apply {
-            max = 100
-            progress = (crossfade * 100).toInt()
-            progressTintList = android.content.res.ColorStateList.valueOf(FusionStyle.CYAN)
-            thumbTintList = android.content.res.ColorStateList.valueOf(FusionStyle.TEXT)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    if (fromUser) { crossfade = value / 100f; applyMix() }
-                }
-                override fun onStartTrackingTouch(bar: SeekBar?) {}
-                override fun onStopTrackingTouch(bar: SeekBar?) {}
-            })
-        }, LinearLayout.LayoutParams(0, dp(42), 1f))
-        cross.addView(text("B", 11f, FusionStyle.ORANGE, true))
-        panel.addView(cross, full())
-        panel.addView(text("CROSSFADER", 8f, FusionStyle.MUTED, true).apply {
-            gravity = Gravity.CENTER
-        }, full())
         panel.addView(actionButton("⟳  AUTO MIX", FusionStyle.CYAN) { startAutoMix() },
             margin(0, 9, 0, 0))
         return panel
@@ -692,7 +700,8 @@ class MainActivity : Activity() {
         val deck = requestCode - 100
         val uri = data.data ?: return
         try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-        loadAudio(deck, uri, true)
+        // Loading a deck must never start playback; the user presses PLAY when ready.
+        loadAudio(deck, uri, false)
     }
 
     private fun loadAudio(deck: Int, uri: Uri, autoStart: Boolean) {
