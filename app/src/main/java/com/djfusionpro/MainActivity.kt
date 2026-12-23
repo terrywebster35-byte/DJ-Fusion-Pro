@@ -166,34 +166,20 @@ class MainActivity : Activity() {
         header.addView(pill("2 DECK • ANDROID", FusionStyle.CYAN))
         page.addView(header, full())
 
-        // Shared top waveform strip: Deck A on the left, Deck B on the right.
-        val waveRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            setBackgroundColor(FusionStyle.PANEL)
-        }
-        for (deck in 0..1) {
-            val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
-            val waveColumn = column().apply { setPadding(dp(3), dp(2), dp(3), dp(2)) }
-            val waveHeader = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            waveHeader.addView(text(if (deck == 0) "A" else "B", 10f, accent, true),
-                LinearLayout.LayoutParams(dp(18), -2))
-            waveHeader.addView(text(if (deck == 0) "DECK A WAVEFORM" else "DECK B WAVEFORM", 8f, FusionStyle.MUTED, true),
-                LinearLayout.LayoutParams(0, -2, 1f))
-            waveColumn.addView(waveHeader, full())
-            val waveform = WaveformView(this, accent,
-                { players[deck]?.currentPosition?.toLong() ?: 0L },
-                { try { players[deck]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
-                { target -> try { players[deck]?.seekTo(target.toInt()) } catch (_: Exception) {} })
-            waveforms[deck] = waveform
-            waveColumn.addView(waveform, LinearLayout.LayoutParams(-1, dp(66)).apply { topMargin = dp(2) })
-            waveRow.addView(waveColumn, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                setMargins(dp(2), 0, dp(2), 0)
-            })
-        }
+        val waveRow = column().apply { setPadding(dp(5), dp(5), dp(5), dp(5)); setBackgroundColor(FusionStyle.PANEL) }
+        val waveHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        waveHeader.addView(text("A", 9f, FusionStyle.CYAN, true), LinearLayout.LayoutParams(dp(18), -2))
+        waveHeader.addView(text("DECK A  /  DECK B", 8f, FusionStyle.MUTED, true), LinearLayout.LayoutParams(0, -2, 1f))
+        waveHeader.addView(text("B", 9f, FusionStyle.ORANGE, true))
+        waveRow.addView(waveHeader, full())
+        val overlay = OverlayWaveformView(this,
+            { players[0]?.currentPosition?.toLong() ?: 0L }, { try { players[0]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
+            { target -> try { players[0]?.seekTo(target.toInt()) } catch (_: Exception) {} },
+            { players[1]?.currentPosition?.toLong() ?: 0L }, { try { players[1]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
+            { target -> try { players[1]?.seekTo(target.toInt()) } catch (_: Exception) {} })
+        waveforms[0] = overlay.deckA
+        waveforms[1] = overlay.deckB
+        waveRow.addView(overlay, LinearLayout.LayoutParams(-1, dp(92)).apply { topMargin = dp(3) })
         page.addView(waveRow, margin(0, 5, 0, 5))
 
         // Deck A / central mixer / Deck B, matching the reference's main working area.
@@ -655,58 +641,26 @@ class MainActivity : Activity() {
     }
 
     private fun mixerPanel(): View {
-        val panel = column().apply {
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(FusionStyle.PANEL2)
-        }
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        heading.addView(text("2-CHANNEL PERFORMANCE MIXER", 12f, FusionStyle.TEXT, true),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(pill("A  /  MASTER  /  B", FusionStyle.CYAN))
-        panel.addView(heading, full())
-
-        val channels = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(6))
-        }
+        val panel = column().apply { setPadding(dp(7), dp(9), dp(7), dp(9)); setBackgroundColor(FusionStyle.PANEL2) }
+        panel.addView(text("MIXER", 11f, FusionStyle.TEXT, true).apply { gravity = Gravity.CENTER }, full())
         for (deck in 0..1) {
             val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
-            val strip = column().apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(8), dp(7), dp(8), dp(7))
-                setBackgroundColor(FusionStyle.PANEL)
+            val strip = column().apply { gravity = Gravity.CENTER; setPadding(dp(3), dp(5), dp(3), dp(5)); setBackgroundColor(FusionStyle.PANEL) }
+            strip.addView(text(if (deck == 0) "CHANNEL A" else "CHANNEL B", 8f, accent, true).apply { gravity = Gravity.CENTER }, full())
+            val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            listOf("BASS", "MID", "TREBLE").forEachIndexed { band, label ->
+                val control = column().apply { gravity = Gravity.CENTER }
+                control.addView(text(label, 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
+                control.addView(VerticalFaderView(this, accent, 50) { value ->
+                    setEqBand(deck, band, ((value - 50) * 30).coerceIn(-1500, 1500))
+                }, LinearLayout.LayoutParams(dp(30), dp(82)).apply { gravity = Gravity.CENTER; topMargin = dp(3) })
+                eqRow.addView(control, LinearLayout.LayoutParams(0, -2, 1f))
             }
-            strip.addView(text(if (deck == 0) "CHANNEL A" else "CHANNEL B", 10f, accent, true).apply {
-                gravity = Gravity.CENTER
-            }, full())
-            strip.addView(text("VOLUME", 8f, FusionStyle.MUTED, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(4), 0, 0)
-            }, full())
-            strip.addView(VerticalFaderView(this, accent, (channelFaders[deck] * 100).toInt()) { value ->
-                channelFaders[deck] = value / 100f
-                applyMix()
-            }, LinearLayout.LayoutParams(dp(54), dp(142)).apply {
-                gravity = Gravity.CENTER
-                topMargin = dp(4)
-            })
-            strip.addView(text(if (deck == 0) "DECK A" else "DECK B", 8f, accent, true).apply {
-                gravity = Gravity.CENTER
-            }, margin(0, 4, 0, 0))
-            channels.addView(strip, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                setMargins(dp(3), 0, dp(3), 0)
-            })
+            strip.addView(eqRow, full())
+            panel.addView(strip, margin(0, 5, 0, 2))
         }
-        panel.addView(channels, full())
-
-        panel.addView(crossfaderPanel(), margin(0, 8, 0, 0))
-
-        panel.addView(actionButton("⟳  AUTO MIX", FusionStyle.CYAN) { startAutoMix() },
-            margin(0, 9, 0, 0))
+        panel.addView(crossfaderPanel(), margin(0, 6, 0, 0))
+        panel.addView(actionButton("AUTO MIX", FusionStyle.CYAN) { startAutoMix() }, margin(0, 6, 0, 0))
         return panel
     }
 
@@ -1323,6 +1277,63 @@ private class JogWheelView(
         paint.typeface = Typeface.DEFAULT_BOLD
         canvas.drawText("F", cx, cy + radius * 0.055f, paint)
     }
+}
+
+private class OverlayWaveformView(
+    context: android.content.Context,
+    private val posA: () -> Long, private val durA: () -> Long, private val seekA: (Long) -> Unit,
+    private val posB: () -> Long, private val durB: () -> Long, private val seekB: (Long) -> Unit
+) : View(context) {
+    val deckA = WaveformView(context, FusionStyle.CYAN, posA, durA, seekA)
+    val deckB = WaveformView(context, FusionStyle.ORANGE, posB, durB, seekB)
+    @Volatile private var peaksA = FloatArray(0)
+    @Volatile private var peaksB = FloatArray(0)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    fun refresh() { invalidate() }
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.action == android.view.MotionEvent.ACTION_DOWN || event.action == android.view.MotionEvent.ACTION_MOVE) {
+            parent?.requestDisallowInterceptTouchEvent(true)
+            val a = event.y < height / 2f
+            val dur = if (a) durA() else durB()
+            val pos = if (a) posA() else posB()
+            if (dur > 0L) {
+                val progress = (pos.toFloat() / dur).coerceIn(0f, 1f)
+                val span = 0.24f
+                val start = (progress - span / 2f).coerceIn(0f, 1f - span)
+                val target = ((start + event.x / width.coerceAtLeast(1) * span) * dur).toLong()
+                if (a) seekA(target) else seekB(target)
+            }
+            return true
+        }
+        if (event.action == android.view.MotionEvent.ACTION_UP) { performClick(); return true }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
+    fun setPeaks(deck: Int, values: FloatArray) { if (deck == 0) { peaksA = values.copyOf(); deckA.setPeaks(values) } else { peaksB = values.copyOf(); deckB.setPeaks(values) }; invalidate() }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawColor(0xFF080E17.toInt())
+        val mid = height / 2f
+        fun draw(data: FloatArray, pos: Long, dur: Long, top: Float, bottom: Float, colour: Int) {
+            if (data.isEmpty()) { paint.color = colour; paint.textSize = dp(8).toFloat(); paint.textAlign = Paint.Align.CENTER; canvas.drawText("LOAD TRACK", width / 2f, (top + bottom) / 2f + dp(3), paint); return }
+            val progress = (pos.toFloat() / dur.coerceAtLeast(1L)).coerceIn(0f, 1f)
+            val span = 0.24f; val start = (progress - span / 2f).coerceIn(0f, 1f - span)
+            val centre = (top + bottom) / 2f; val step = width.toFloat() / data.size
+            for (i in data.indices) {
+                val t = start + i.toFloat() / data.size * span
+                val amp = data[(t * (data.size - 1)).toInt().coerceIn(0, data.lastIndex)].coerceIn(0.02f, 1f)
+                val h = (bottom - top) * 0.43f * amp
+                paint.color = if (t <= progress) 0xFFEAF2FF.toInt() else colour
+                canvas.drawRoundRect(RectF(i * step, centre - h, i * step + step * 0.8f, centre + h), dp(1).toFloat(), dp(1).toFloat(), paint)
+            }
+            paint.color = colour; paint.strokeWidth = dp(1).toFloat()
+            canvas.drawLine(((progress - start) / span).coerceIn(0f, 1f) * width, top, ((progress - start) / span).coerceIn(0f, 1f) * width, bottom, paint)
+        }
+        draw(peaksA, posA(), durA(), 0f, mid, FusionStyle.CYAN)
+        draw(peaksB, posB(), durB(), mid, height.toFloat(), FusionStyle.ORANGE)
+        paint.color = 0xFF718096.toInt(); canvas.drawLine(0f, mid, width.toFloat(), mid, paint)
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
 
 private class WaveformView(
