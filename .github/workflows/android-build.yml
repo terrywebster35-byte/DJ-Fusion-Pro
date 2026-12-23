@@ -1,9 +1,9 @@
 name: Android debug APK
 on:
   push:
-    branches: [ "main", "cross-platform-port" ]
+    branches: [ "main", "cross-platform-port", "ios-windows-working-prototype" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "ios-windows-working-prototype" ]
   workflow_dispatch:
 permissions:
   contents: read
