@@ -528,16 +528,18 @@ class MainActivity : Activity() {
         panel.addView(controls, margin(0, 2, 0, 0))
 
         val primaryTransport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        primaryTransport.addView(actionButton("LOAD TRACK", accent) { selectAudio(deck) },
+        val loadButton = roundTransportButton("LOAD TRACK", FusionStyle.CYAN) { selectAudio(deck) }
+        primaryTransport.addView(loadButton,
             LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), dp(6), dp(3), 0) })
-        primaryTransport.addView(actionButton("▶  PLAY / PAUSE", accent) { toggle(deck) },
+        val playButton = roundTransportButton("▶  PLAY / PAUSE", if (deck == 0) 0xFF16B85B.toInt() else 0xFF21A1E8.toInt()) { toggle(deck) }
+        primaryTransport.addView(playButton,
             LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(6), dp(2), 0) })
         panel.addView(primaryTransport, full())
 
         val syncTransport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        syncTransport.addView(actionButton("SYNC", accent) { syncDeck(deck) },
+        syncTransport.addView(roundTransportButton("SYNC", if (deck == 0) 0xFFFFB02E.toInt() else 0xFFB56BFF.toInt()) { syncDeck(deck) },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(2), dp(4), dp(3), 0) })
-        syncTransport.addView(actionButton(if (masterDeck == deck) "★ MASTER" else "SET MASTER", FusionStyle.PANEL2) { setMasterDeck(deck); buildInterface() },
+        syncTransport.addView(roundTransportButton(if (masterDeck == deck) "★ MASTER" else "SET MASTER", FusionStyle.PANEL2) { setMasterDeck(deck); buildInterface() },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(3), dp(4), dp(2), 0) })
         panel.addView(syncTransport, full())
 
@@ -1249,6 +1251,20 @@ class MainActivity : Activity() {
         setPadding(dp(8), dp(5), dp(8), dp(5))
         setBackgroundColor(FusionStyle.PANEL2)
     }
+
+    private fun roundTransportButton(value: String, color: Int, action: () -> Unit) =
+        actionButton(value, color, action).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(24).toFloat()
+                setColor(color)
+                setStroke(dp(1), 0x66FFFFFF)
+            }
+            setTextColor(if (color == FusionStyle.PANEL2) FusionStyle.TEXT else 0xFF07111B.toInt())
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            elevation = dp(3).toFloat()
+        }
 
     private fun actionButton(value: String, color: Int, action: () -> Unit) =
         Button(this).apply {
