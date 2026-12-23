@@ -223,10 +223,9 @@ class MainActivity : Activity() {
         status[deck] = text("00:00 / --:--   •   BPM —   •   KEY —", 10f, FusionStyle.MUTED)
         panel.addView(status[deck], full())
 
-        val waveform = WaveformView(this, accent) {
-            val p = players[deck]
-            if (p != null) p.currentPosition.toLong() else 0L
-        }
+        val waveform = WaveformView(this, accent,
+            { players[deck]?.currentPosition?.toLong() ?: 0L },
+            { try { players[deck]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } })
         waveforms[deck] = waveform
         panel.addView(waveform, LinearLayout.LayoutParams(-1, dp(58)).apply {
             topMargin = dp(9)
@@ -708,6 +707,7 @@ class MainActivity : Activity() {
                         if (analysisTokens[deck] == token && players[deck] === it) {
                             bpmValues[deck] = result.bpm?.let { value -> String.format(java.util.Locale.US, "%.1f", value) } ?: "N/A"
                             keyValues[deck] = result.musicalKey ?: "N/A"
+                            waveforms[deck]?.setPeaks(result.waveform)
                             updateTrackStatus(deck, it.currentPosition, it.duration)
                         }
                     }
@@ -869,8 +869,10 @@ class MainActivity : Activity() {
     private fun applyMix() {
         val a = kotlin.math.cos(crossfade * Math.PI / 2.0).toFloat()
         val b = kotlin.math.sin(crossfade * Math.PI / 2.0).toFloat()
-        players[0]?.setVolume(volumes[0] * a, volumes[0] * a)
-        players[1]?.setVolume(volumes[1] * b, volumes[1] * b)
+        players[0]?.setVolume((volumes[0] * channelFaders[0] * a).coerceIn(0f, 1f),
+            (volumes[0] * channelFaders[0] * a).coerceIn(0f, 1f))
+        players[1]?.setVolume((volumes[1] * channelFaders[1] * b).coerceIn(0f, 1f),
+            (volumes[1] * channelFaders[1] * b).coerceIn(0f, 1f))
     }
 
     private fun setEqBand(deck: Int, logicalBand: Int, level: Int) {
@@ -1051,47 +1053,53 @@ private class JogWheelView(
 private class WaveformView(
     context: android.content.Context,
     private val accent: Int,
-    private val positionMs: () -> Long
+    private val positionMs: () -> Long,
+    private val durationMs: () -> Long
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val barCount = 120
-    private val envelope = FloatArray(barCount) { index ->
-        // Stable, varied peak-and-trough preview shape until decoded track analysis is added.
-        val a = kotlin.math.abs(kotlin.math.sin(index * 0.31 + 0.4))
-        val b = kotlin.math.abs(kotlin.math.sin(index * 0.087 + 1.7))
-        val c = kotlin.math.abs(kotlin.math.cos(index * 0.53))
-        (0.10f + (a * 0.48f + b * 0.27f + c * 0.15f).toFloat()).coerceIn(0.08f, 1f)
+    @Volatile private var peaks = FloatArray(0)
+    fun setPeaks(values: FloatArray) {
+        peaks = values.copyOf()
+        invalidate()
     }
-
     fun refresh() = invalidate()
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawColor(0xFF0A1019.toInt())
+        val data = peaks
         val mid = height / 2f
-        val step = width.toFloat() / barCount
-        val durationPosition = (positionMs().coerceAtLeast(0L) / 500L).toInt()
-        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
-        val playedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFECF7FF.toInt() }
-        val barWidth = (step * 0.62f).coerceAtLeast(1f)
-        for (i in 0 until barCount) {
-            val sourceIndex = (i + durationPosition) % barCount
-            val amp = envelope[sourceIndex]
-            val h = (height * 0.43f * amp).coerceAtLeast(dp(2).toFloat())
-            val x = i * step + (step - barWidth) / 2f
-            val barPaint = if (i < barCount / 2) playedPaint else accentPaint
-            canvas.drawRoundRect(
-                RectF(x, mid - h, x + barWidth, mid + h),
-                dp(1).toFloat(), dp(1).toFloat(), barPaint
-            )
+        if (data.isEmpty()) {
+            paint.color = 0xFF718096.toInt()
+            paint.textSize = dp(10).toFloat()
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText("ANALYSING AUDIO WAVEFORM…", width / 2f, mid + dp(3), paint)
+            return
         }
-        paint.color = 0xFF263448.toInt()
+        val duration = durationMs().coerceAtLeast(1L)
+        val progress = (positionMs().coerceIn(0L, duration).toFloat() / duration).coerceIn(0f, 1f)
+        val count = data.size
+        val step = width.toFloat() / count
+        val barWidth = (step * 0.78f).coerceAtLeast(1f)
+        val playedCount = (progress * count).toInt()
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF263448.toInt() }
+        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), dp(4).toFloat(), dp(4).toFloat(), background)
+        for (i in data.indices) {
+            val amp = data[i].coerceIn(0.025f, 1f)
+            val h = (height * 0.44f * amp).coerceAtLeast(dp(1).toFloat())
+            val x = i * step + (step - barWidth) / 2f
+            paint.color = if (i < playedCount) 0xFFEAF7FF.toInt() else accent
+            canvas.drawRoundRect(RectF(x, mid - h, x + barWidth, mid + h), dp(1).toFloat(), dp(1).toFloat(), paint)
+        }
+        paint.color = 0xFF101722.toInt()
+        paint.strokeWidth = dp(1).toFloat()
+        canvas.drawLine(progress * width, 0f, progress * width, height.toFloat(), paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.strokeWidth = dp(2).toFloat()
+        canvas.drawLine(progress * width, 0f, progress * width, height.toFloat(), paint)
+        paint.color = 0xFF8D9AAF.toInt()
         paint.strokeWidth = dp(1).toFloat()
         canvas.drawLine(0f, mid, width.toFloat(), mid, paint)
-        paint.color = 0xFFFFFFFF.toInt()
-        paint.strokeWidth = (1.5f * resources.displayMetrics.density).toInt().toFloat()
-        canvas.drawLine(width * 0.5f, 0f, width * 0.5f, height.toFloat(), paint)
     }
-
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
