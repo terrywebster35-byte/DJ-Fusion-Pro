@@ -179,7 +179,6 @@ class MainActivity : Activity() {
             decks.addView(deckPanel(0), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(5), dp(8)) })
             decks.addView(deckPanel(1), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(5), 0, 0, dp(8)) })
             page.addView(decks, full())
-            page.addView(crossfaderPanel(), margin(0, 0, 0, 8))
             page.addView(mixerPanel(), margin(0, 0, 0, 8))
             page.addView(featureModules(), margin(0, 0, 0, 8))
         } else {
@@ -640,6 +639,8 @@ class MainActivity : Activity() {
             })
         }
         panel.addView(channels, full())
+
+        panel.addView(crossfaderPanel(), margin(0, 8, 0, 0))
 
         panel.addView(actionButton("⟳  AUTO MIX", FusionStyle.CYAN) { startAutoMix() },
             margin(0, 9, 0, 0))
