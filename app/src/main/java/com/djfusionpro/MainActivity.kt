@@ -84,6 +84,7 @@ class MainActivity : Activity() {
     private val loadTokens = intArrayOf(0, 0)
     private val handler = Handler(Looper.getMainLooper())
     private var crossfade = 0.5f
+    private var masterGain = 0.75f
     private var masterDeck = 0
     private var autoMixRunnable: Runnable? = null
     private var autoMixActive = false
@@ -846,16 +847,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }, full())
         master.addView(RotaryEqKnobView(this, FusionStyle.TEXT, 75) { value ->
-            val gain = value / 100f
-            for (deck in 0..1) {
-                try {
-                    val p = players[deck]
-                    val base = (volumes[deck] * channelFaders[deck] *
-                        if (deck == 0) kotlin.math.cos(crossfade * Math.PI / 2.0).toFloat()
-                        else kotlin.math.sin(crossfade * Math.PI / 2.0).toFloat()) * gain
-                    p?.setVolume(base.coerceIn(0f, 1f), base.coerceIn(0f, 1f))
-                } catch (_: Exception) {}
-            }
+            masterGain = value / 100f
+            applyMix()
         }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.CENTER })
         master.addView(text("BOOTH", 7f, FusionStyle.MUTED, true).apply {
             gravity = Gravity.CENTER
@@ -1330,7 +1323,7 @@ class MainActivity : Activity() {
         val b = kotlin.math.sin(crossfade * Math.PI / 2.0).toFloat()
         val gains = floatArrayOf(a, b)
         for (deck in 0..1) {
-            val base = (volumes[deck] * channelFaders[deck] * gains[deck]).coerceIn(0f, 1f)
+            val base = (volumes[deck] * channelFaders[deck] * gains[deck] * masterGain).coerceIn(0f, 1f)
             val instrumentalGain = if (stemReady[deck] && !instrumentalEnabled[deck]) 0f else base
             val vocalGain = if (vocalEnabled[deck]) base else 0f
             try { players[deck]?.setVolume(instrumentalGain, instrumentalGain) } catch (_: Exception) {}
