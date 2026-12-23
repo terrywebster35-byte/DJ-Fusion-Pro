@@ -507,19 +507,7 @@ class MainActivity : Activity() {
         if (deck == 1) controls.addView(pitchControlView(deck),
             LinearLayout.LayoutParams(dp(42), dp(142)).apply { setMargins(dp(5), 0, 0, 0) })
         val right = column().apply { setPadding(dp(8), 0, 0, 0) }
-        val primary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        primary.addView(actionButton("LOAD", accent) { selectAudio(deck) },
-            LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(2), 0, dp(3), 0) })
-        primary.addView(actionButton("▶  PLAY", accent) { toggle(deck) },
-            LinearLayout.LayoutParams(0, dp(50), 1.25f).apply { setMargins(dp(3), 0, dp(2), 0) })
-        right.addView(primary, full())
-        val secondary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        secondary.addView(actionButton("SYNC", accent) { syncDeck(deck) },
-            LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(2), dp(5), dp(3), 0) })
-        secondary.addView(actionButton(if (masterDeck == deck) "★ MASTER" else "SET MASTER", accent) { setMasterDeck(deck) },
-            LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(3), dp(5), dp(2), 0) })
-        right.addView(secondary, full())
-        right.addView(text("DECK LEVEL", 9f, FusionStyle.MUTED, true).apply {
+        // Transport controls are placed in full-width rows below the jog wheel.\n        right.addView(text("DECK LEVEL", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(7), 0, 0)
         }, full())
         right.addView(SeekBar(this).apply {
@@ -538,6 +526,20 @@ class MainActivity : Activity() {
         }, full())
         controls.addView(right, LinearLayout.LayoutParams(0, -2, 1f))
         panel.addView(controls, margin(0, 2, 0, 0))
+
+        val primaryTransport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        primaryTransport.addView(actionButton("LOAD TRACK", accent) { selectAudio(deck) },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), dp(6), dp(3), 0) })
+        primaryTransport.addView(actionButton("▶  PLAY / PAUSE", accent) { toggle(deck) },
+            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(6), dp(2), 0) })
+        panel.addView(primaryTransport, full())
+
+        val syncTransport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        syncTransport.addView(actionButton("SYNC", accent) { syncDeck(deck) },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(2), dp(4), dp(3), 0) })
+        syncTransport.addView(actionButton(if (masterDeck == deck) "★ MASTER" else "SET MASTER", FusionStyle.PANEL2) { setMasterDeck(deck); buildInterface() },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(3), dp(4), dp(2), 0) })
+        panel.addView(syncTransport, full())
 
         val transport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         transport.addView(actionButton("SET CUE", FusionStyle.PANEL2) {
