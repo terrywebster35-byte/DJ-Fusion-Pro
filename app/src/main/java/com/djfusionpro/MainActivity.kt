@@ -948,7 +948,15 @@ class MainActivity : Activity() {
                 analysisTokens[deck]++
                 val token = analysisTokens[deck]
                 Thread {
-                    val result = try { TrackAnalyzer.analyze(this, uri) } catch (_: Exception) { TrackAnalysis(null, null) }
+                    val result = try {
+                        TrackAnalyzer.analyze(this, uri) { peaks ->
+                            runOnUiThread {
+                                if (analysisTokens[deck] == token && players[deck] === it) {
+                                    waveforms[deck]?.setPeaks(peaks)
+                                }
+                            }
+                        }
+                    } catch (_: Exception) { TrackAnalysis(null, null) }
                     val artwork = readEmbeddedArtwork(uri)
                     runOnUiThread {
                         if (analysisTokens[deck] == token && players[deck] === it) {
