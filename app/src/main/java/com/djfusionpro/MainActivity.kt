@@ -99,6 +99,12 @@ class MainActivity : Activity() {
                 val player = players[deck] ?: continue
                 try {
                     val position = player.currentPosition
+                    val vocal = vocalPlayers[deck]
+                    if (vocal != null) { try {
+                        if (player.isPlaying && !vocal.isPlaying) vocal.start()
+                        else if (!player.isPlaying && vocal.isPlaying) vocal.pause()
+                        if (kotlin.math.abs(vocal.currentPosition - position) > 180) vocal.seekTo(position.coerceAtMost(vocal.duration))
+                    } catch (_: Exception) {} }
                     val duration = player.duration.coerceAtLeast(1)
                     if (!seeking[deck]) progressBars[deck]?.progress =
                         (position.toLong() * 1000L / duration).toInt()
@@ -909,6 +915,7 @@ class MainActivity : Activity() {
             player.playbackParams = PlaybackParams()
                 .setSpeed(speed)
                 .setPitch(if (keyLock[deck]) 1f else speed)
+            try { vocalPlayers[deck]?.playbackParams = PlaybackParams().setSpeed(speed).setPitch(if (keyLock[deck]) 1f else speed) } catch (_: Exception) {}
             true
         } catch (_: Exception) { false }
     }
