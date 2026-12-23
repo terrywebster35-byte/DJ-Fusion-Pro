@@ -596,6 +596,55 @@ class MainActivity : Activity() {
         }
         panel.addView(cueRow, full())
 
+        // Instant beat-loop performance pads: each press creates a loop from
+        // the current playhead using the analysed BPM (120 BPM fallback).
+        panel.addView(text("LOOP PERFORMANCE PADS", 9f, FusionStyle.MUTED, true).apply {
+            setPadding(0, dp(7), 0, dp(2))
+        }, full())
+        val loopPads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(1, 2, 4, 8).forEach { beats ->
+            loopPads.addView(roundTransportButton("${beats} BEAT", if (deck == 0) 0xFF087F8C.toInt() else 0xFF9A531B.toInt()) {
+                val player = players[deck]
+                if (player == null) {
+                    status[deck]?.text = "LOAD A TRACK FIRST"
+                } else {
+                    val bpm = bpmValues[deck].toFloatOrNull()?.takeIf { it > 0f } ?: 120f
+                    val length = (60000f / bpm * beats).toLong().coerceAtLeast(100L)
+                    val start = player.currentPosition.toLong()
+                    loopIns[deck] = start
+                    loopOuts[deck] = (start + length).coerceAtMost(player.duration.toLong())
+                    loopEnabled[deck] = loopOuts[deck] > loopIns[deck]
+                    status[deck]?.text = if (loopEnabled[deck]) "${beats}-BEAT LOOP ACTIVE" else "LOOP UNAVAILABLE"
+                }
+            }, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            })
+        }
+        panel.addView(loopPads, full())
+
+        panel.addView(text("FX / PERFORMANCE PADS", 9f, FusionStyle.MUTED, true).apply {
+            setPadding(0, dp(6), 0, dp(2))
+        }, full())
+        val fxPads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fxPads.addView(roundTransportButton("BASS FX", 0xFFB34BDB.toInt()) {
+            toggleBass(deck)
+            status[deck]?.text = if (bassOn[deck]) "BASS FX ON" else "BASS FX OFF"
+        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+        fxPads.addView(roundTransportButton("REVERB", 0xFF2878C7.toInt()) {
+            toggleReverb(deck)
+            status[deck]?.text = if (reverbOn[deck]) "REVERB ON" else "REVERB OFF"
+        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+        fxPads.addView(roundTransportButton("KEY LOCK", 0xFF477C55.toInt()) {
+            keyLock[deck] = !keyLock[deck]
+            applyPitch(deck)
+            status[deck]?.text = if (keyLock[deck]) "KEY LOCK ON" else "KEY LOCK OFF"
+        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+        fxPads.addView(roundTransportButton("RESET", 0xFF586477.toInt()) {
+            pitchBars[deck]?.progress = 80
+            applyPitch(deck)
+        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+        panel.addView(fxPads, full())
+
         val deckTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         lateinit var keyButton: Button
         keyButton = actionButton("KEY LOCK: ON", accent) {
