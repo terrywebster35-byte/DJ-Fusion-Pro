@@ -9,6 +9,7 @@ import android.net.Uri
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -183,24 +184,70 @@ object StemSeparator {
     private fun combineInstrumental(directory: File, target: File) {
         val names = listOf("drums.wav", "bass.wav", "other.wav", "guitar.wav", "piano.wav")
         val files = names.map { File(directory, it) }
-        require(files.all { it.exists() }) { "One or more instrumental stems are missing" }
-        val payloads = files.map { it.readBytes() }
-        val header = payloads.first().copyOfRange(0, 44)
-        val dataBytes = payloads.minOf { it.size - 44 }.coerceAtLeast(0)
-        val output = ByteArray(dataBytes)
-        val sources = payloads.map { ByteBuffer.wrap(it, 44, dataBytes).order(ByteOrder.LITTLE_ENDIAN) }
-        val destination = ByteBuffer.wrap(output).order(ByteOrder.LITTLE_ENDIAN)
-        while (destination.remaining() >= 2) {
-            var sum = 0
-            for (source in sources) sum += source.short.toInt()
-            destination.putShort(sum.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+        require(files.all { it.exists() && it.length() >= 44L }) { "One or more instrumental stems are missing or empty" }
+        val dataBytes = files.minOf { it.length() - 44L }
+        require(dataBytes <= 0xFFFFFFFFL - 36L) { "Instrumental mix is too large for WAV output" }
+        val header = ByteArray(44)
+        FileInputStream(files.first()).use { input ->
+            var remaining = 44
+            while (remaining > 0) {
+                val count = input.read(header, 44 - remaining, remaining)
+                require(count > 0) { "Invalid WAV header in instrumental stem" }
+                remaining -= count
+            }
         }
-        val riffSize = 36 + output.size
+        val riffSize = 36L + dataBytes
         for (index in 0..3) {
             header[4 + index] = (riffSize ushr (8 * index)).toByte()
-            header[40 + index] = (output.size ushr (8 * index)).toByte()
+            header[40 + index] = (dataBytes ushr (8 * index)).toByte()
         }
-        FileOutputStream(target).use { it.write(header); it.write(output) }
+        val inputs = files.map { file ->
+            FileInputStream(file).apply {
+                var skipped = 0L
+                while (skipped < 44L) {
+                    val count = skip(44L - skipped)
+                    if (count <= 0L) error("Could not seek past WAV header")
+                    skipped += count
+                }
+            }
+        }
+        try {
+            FileOutputStream(target).use { output ->
+                output.write(header)
+                val blockBytes = 64 * 1024
+                val buffers = Array(files.size) { ByteArray(blockBytes) }
+                val mixed = ByteArray(blockBytes)
+                var remaining = dataBytes
+                while (remaining > 0L) {
+                    val count = minOf(blockBytes.toLong(), remaining).toInt()
+                    for (index in inputs.indices) {
+                        var read = 0
+                        while (read < count) {
+                            val n = inputs[index].read(buffers[index], read, count - read)
+                            require(n > 0) { "Unexpected end of instrumental stem" }
+                            read += n
+                        }
+                    }
+                    var offset = 0
+                    while (offset + 1 < count) {
+                        var sum = 0
+                        for (index in buffers.indices) {
+                            val lo = buffers[index][offset].toInt() and 0xFF
+                            val hi = buffers[index][offset + 1].toInt()
+                            sum += (hi shl 8) or lo
+                        }
+                        val sample = sum.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                        mixed[offset] = sample.toByte()
+                        mixed[offset + 1] = (sample shr 8).toByte()
+                        offset += 2
+                    }
+                    output.write(mixed, 0, count)
+                    remaining -= count.toLong()
+                }
+            }
+        } finally {
+            inputs.forEach { try { it.close() } catch (_: Exception) {} }
+        }
     }
 
     private fun sha256(file: File): String {
