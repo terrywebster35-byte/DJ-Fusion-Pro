@@ -41,6 +41,10 @@ private object FusionStyle {
 
 class MainActivity : Activity() {
     private val players = arrayOfNulls<MediaPlayer>(2)
+    private var controllerMidi: ControllerMidi? = null
+    private var controllerStatus: TextView? = null
+    private var midiLearnTarget: String? = null
+    private val midiMappings by lazy { getSharedPreferences("controller_midi_mappings", MODE_PRIVATE) }
     private val pendingPlayers = arrayOfNulls<MediaPlayer>(2)
 
     private val vocalPlayers = arrayOfNulls<MediaPlayer>(2)
@@ -131,6 +135,10 @@ class MainActivity : Activity() {
         window.navigationBarColor = FusionStyle.BG
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         buildInterface()
+        controllerMidi = ControllerMidi(this, object : ControllerMidi.Listener {
+            override fun onDevicesChanged(names: List<String>) { controllerStatus?.text = if (names.isEmpty()) "NO MIDI CONTROLLER CONNECTED" else "CONNECTED: " + names.joinToString(" • ") }
+            override fun onMidiMessage(deviceName: String, status: Int, data1: Int, data2: Int) { handleMidiMessage(status, data1, data2) }
+        })
         handler.post(progressTask)
     }
 
@@ -180,10 +188,12 @@ class MainActivity : Activity() {
             decks.addView(deckPanel(1), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(5), 0, 0, dp(8)) })
             page.addView(decks, full())
             page.addView(mixerPanel(), margin(0, 0, 0, 8))
+            page.addView(controllerPanel(), margin(0, 0, 0, 8))
             page.addView(featureModules(), margin(0, 0, 0, 8))
         } else {
             page.addView(deckPanel(0), margin(0, 0, 0, 10))
             page.addView(mixerPanel(), margin(0, 0, 0, 10))
+            page.addView(controllerPanel(), margin(0, 0, 0, 10))
             page.addView(featureModules(), margin(0, 0, 0, 10))
             page.addView(deckPanel(1), margin(0, 0, 0, 10))
         }
@@ -477,6 +487,42 @@ class MainActivity : Activity() {
         return panel
     }
 
+    private fun controllerPanel(): View {
+        val panel = column().apply { setPadding(dp(12), dp(11), dp(12), dp(11)); setBackgroundColor(FusionStyle.PANEL) }
+        panel.addView(text("HARDWARE CONTROLLER", 12f, FusionStyle.TEXT, true), full())
+        panel.addView(text("USB / BLUETOOTH MIDI • AUTO DETECTION • CUSTOM MIDI LEARN", 9f, FusionStyle.CYAN, true), margin(0, 3, 0, 0))
+        controllerStatus = text("SCANNING FOR MIDI CONTROLLERS…", 10f, FusionStyle.MUTED, true)
+        panel.addView(controllerStatus, full())
+        panel.addView(text("Tap LEARN, then move or press a control on your controller.", 9f, FusionStyle.MUTED), full())
+        val rows = listOf("PLAY_A" to "DECK A PLAY", "PLAY_B" to "DECK B PLAY", "CUE_A" to "DECK A CUE", "CUE_B" to "DECK B CUE", "CROSSFADER" to "CROSSFADER")
+        rows.forEach { (key, label) ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val saved = midiMappings.getString(key, null)
+            row.addView(text(if (saved == null) label + " • NOT MAPPED" else label + " • MAPPED", 9f, if (saved == null) FusionStyle.MUTED else FusionStyle.CYAN, true), LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(actionButton(if (midiLearnTarget == key) "WAITING…" else "LEARN", FusionStyle.PANEL2) { midiLearnTarget = key; controllerStatus?.text = "MIDI LEARN: " + label + " — MOVE OR PRESS A CONTROL"; buildInterface() }, LinearLayout.LayoutParams(dp(92), dp(36)))
+            panel.addView(row, margin(0, 4, 0, 0))
+        }
+        panel.addView(actionButton("CLEAR ALL MAPPINGS", FusionStyle.PANEL2) { midiMappings.edit().clear().apply(); midiLearnTarget = null; buildInterface() }, margin(0, 7, 0, 0))
+        return panel
+    }
+
+    private fun handleMidiMessage(statusByte: Int, data1: Int, data2: Int) {
+        val command = statusByte and 0xF0
+        val key = command.toString() + ":" + (data1 and 0x7F)
+        val target = midiLearnTarget
+        if (target != null) { midiMappings.edit().putString(target, key).apply(); midiLearnTarget = null; controllerStatus?.text = "MIDI LEARN SAVED: " + target; buildInterface(); return }
+        val noteOn = command == 0x90 && data2 > 0
+        for (targetKey in listOf("PLAY_A", "PLAY_B", "CUE_A", "CUE_B", "CROSSFADER")) {
+            if (midiMappings.getString(targetKey, null) != key) continue
+            when (targetKey) {
+                "PLAY_A" -> if (noteOn) toggle(0)
+                "PLAY_B" -> if (noteOn) toggle(1)
+                "CUE_A" -> if (noteOn) players[0]?.seekTo(cuePositions[0].toInt())
+                "CUE_B" -> if (noteOn) players[1]?.seekTo(cuePositions[1].toInt())
+                "CROSSFADER" -> if (command == 0xB0) { crossfade = (data2 / 127f).coerceIn(0f, 1f); applyMix() }
+            }
+        }
+    }
     private fun featureModules(): View {
         val panel = column().apply {
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -1138,6 +1184,7 @@ class MainActivity : Activity() {
             analysisTokens[deck]++
         }
         handler.removeCallbacks(progressTask)
+        controllerMidi?.close()
         autoMixRunnable?.let { handler.removeCallbacks(it) }
         autoMixActive = false
         players.forEach { it?.release() }
