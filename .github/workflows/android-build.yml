@@ -19,7 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Set up Gradle
+      - name: Fetch native Demucs engine\n        run: git clone --depth 1 --recurse-submodules https://github.com/jPaauwe/demucs-android.git third_party/demucs-android\n      - name: Set up Android NDK\n        uses: nttld/setup-ndk@v1\n        with:\n          ndk-version: r27c\n      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
