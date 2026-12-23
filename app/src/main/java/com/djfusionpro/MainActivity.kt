@@ -82,7 +82,16 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = FusionStyle.BG
         window.navigationBarColor = FusionStyle.BG
+        buildInterface()
+        handler.post(progressTask)
+    }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        buildInterface()
+    }
+
+    private fun buildInterface() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(22))
@@ -110,10 +119,19 @@ class MainActivity : Activity() {
         master.addView(text("●  AUDIO ENGINE READY", 9f, FusionStyle.CYAN, true))
         page.addView(master, margin(0, 12, 0, 10))
 
-        page.addView(deckPanel(0), margin(0, 0, 0, 10))
-        page.addView(mixerPanel(), margin(0, 0, 0, 10))
-        page.addView(featureModules(), margin(0, 0, 0, 10))
-        page.addView(deckPanel(1), margin(0, 0, 0, 10))
+        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            val decks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+            decks.addView(deckPanel(0), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(5), dp(8)) })
+            decks.addView(deckPanel(1), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(5), 0, 0, dp(8)) })
+            page.addView(decks, full())
+            page.addView(mixerPanel(), margin(0, 0, 0, 8))
+            page.addView(featureModules(), margin(0, 0, 0, 8))
+        } else {
+            page.addView(deckPanel(0), margin(0, 0, 0, 10))
+            page.addView(mixerPanel(), margin(0, 0, 0, 10))
+            page.addView(featureModules(), margin(0, 0, 0, 10))
+            page.addView(deckPanel(1), margin(0, 0, 0, 10))
+        }
 
         val library = column().apply {
             setPadding(dp(13), dp(12), dp(13), dp(12))
@@ -122,18 +140,19 @@ class MainActivity : Activity() {
         library.addView(text("MUSIC LIBRARY", 12f, FusionStyle.TEXT, true))
         library.addView(text("Load tracks from your device using either deck's LOAD button.", 11f, FusionStyle.MUTED))
         page.addView(library, margin(0, 0, 0, 8))
-        page.addView(musicServicesPanel(), margin(0, 0, 0, 8))
+        if (resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) page.addView(musicServicesPanel(), margin(0, 0, 0, 8))
         page.addView(text("DJ FUSION PRO  •  ORIGINAL INTERFACE", 9f, FusionStyle.MUTED, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }, full())
 
-        handler.post(progressTask)
         setContentView(ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(FusionStyle.BG)
             addView(page)
         })
+    }
+
     }
 
     private fun deckPanel(deck: Int): View {
