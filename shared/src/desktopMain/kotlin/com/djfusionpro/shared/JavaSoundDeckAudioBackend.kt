@@ -41,8 +41,6 @@ class JavaSoundDeckAudioBackend : DeckAudioBackend {
     private var masterGain = 0.75f
     private var output: SourceDataLine? = null
     private var renderThread: Thread? = null
-    private var lastLeft = floatArrayOf(0f, 0f)
-    private var lastRight = floatArrayOf(0f, 0f)
 
     init { startOutput() }
 
@@ -172,7 +170,7 @@ class JavaSoundDeckAudioBackend : DeckAudioBackend {
             return x + (y - x) * fraction
         }
         deck.frame += deck.pitch.toDouble()
-        return sample(0) * deck.gain to sample(1) * deck.gain
+        return sample(0) to sample(1)
     }
 
     private fun decode(file: File): FloatArray {
