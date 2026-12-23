@@ -44,7 +44,7 @@ class MainActivity : Activity() {
     private val loopOuts = longArrayOf(-1L, -1L)
     private val loopEnabled = booleanArrayOf(false, false)
     private val equalizers = arrayOfNulls<Equalizer>(2)
-    private val progressBars = arrayOfNulls<SeekBar>(2)
+    private val progressBars = arrayOfNulls<SeekBar>(2)\n    private val waveforms = arrayOfNulls<WaveformView>(2)
     private val pitchBars = arrayOfNulls<SeekBar>(2)
     private val hotCues = Array(2) { LongArray(4) { -1L } }
     private val keyLock = booleanArrayOf(true, true)
@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         status[deck] = text("00:00  /  --:--       BPM --.-       KEY --", 10f, FusionStyle.MUTED)
         panel.addView(status[deck], full())
 
-        panel.addView(WaveformView(this, accent), LinearLayout.LayoutParams(-1, dp(46)).apply {
+        val waveform = WaveformView(this, accent) {\n            val p = players[deck]\n            if (p != null) p.currentPosition.toLong() else 0L\n        }\n        waveforms[deck] = waveform\n        panel.addView(waveform, LinearLayout.LayoutParams(-1, dp(58)).apply {
             topMargin = dp(9)
             bottomMargin = dp(8)
         })
@@ -701,23 +701,50 @@ private class JogWheelView(
     }
 }
 
-private class WaveformView(context: android.content.Context, private val accent: Int) : View(context) {
+private class WaveformView(
+    context: android.content.Context,
+    private val accent: Int,
+    private val positionMs: () -> Long
+) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val barCount = 120
+    private val envelope = FloatArray(barCount) { index ->
+        // Stable, varied peak-and-trough preview shape until decoded track analysis is added.
+        val a = kotlin.math.abs(kotlin.math.sin(index * 0.31 + 0.4))
+        val b = kotlin.math.abs(kotlin.math.sin(index * 0.087 + 1.7))
+        val c = kotlin.math.abs(kotlin.math.cos(index * 0.53))
+        (0.10f + (a * 0.48f + b * 0.27f + c * 0.15f).toFloat()).coerceIn(0.08f, 1f)
+    }
+
+    fun refresh() = invalidate()
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawColor(0xFF0A1019.toInt())
         val mid = height / 2f
-        paint.color = accent
-        for (i in 0 until 76) {
-            val x = width * i / 76f
-            val wave = (kotlin.math.abs(kotlin.math.sin(i * 0.63)) * 0.68 +
-                kotlin.math.abs(kotlin.math.cos(i * 0.21)) * 0.32).toFloat()
-            val h = dp(3) + wave * height * 0.42f
-            canvas.drawRoundRect(RectF(x, mid - h, x + dp(2), mid + h), dp(1).toFloat(), dp(1).toFloat(), paint)
+        val step = width.toFloat() / barCount
+        val durationPosition = (positionMs().coerceAtLeast(0L) / 180L).toInt()
+        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+        val playedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFECF7FF.toInt() }
+        val barWidth = (step * 0.62f).coerceAtLeast(1f)
+        for (i in 0 until barCount) {
+            val sourceIndex = (i + durationPosition) % barCount
+            val amp = envelope[sourceIndex]
+            val h = (height * 0.43f * amp).coerceAtLeast(dp(2).toFloat())
+            val x = i * step + (step - barWidth) / 2f
+            val barPaint = if (i < barCount / 2) playedPaint else accentPaint
+            canvas.drawRoundRect(
+                RectF(x, mid - h, x + barWidth, mid + h),
+                dp(1).toFloat(), dp(1).toFloat(), barPaint
+            )
         }
-        paint.color = 0xFFFFFFFF.toInt()
+        paint.color = 0xFF263448.toInt()
         paint.strokeWidth = dp(1).toFloat()
+        canvas.drawLine(0f, mid, width.toFloat(), mid, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.strokeWidth = dp(1.5f).toFloat()
         canvas.drawLine(width * 0.5f, 0f, width * 0.5f, height.toFloat(), paint)
     }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
