@@ -808,22 +808,44 @@ class MainActivity : Activity() {
         panel.addView(text("MIXER", 11f, FusionStyle.TEXT, true).apply { gravity = Gravity.CENTER }, full())
         for (deck in 0..1) {
             val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
-            val strip = column().apply { gravity = Gravity.CENTER; setPadding(dp(3), dp(5), dp(3), dp(5)); setBackgroundColor(FusionStyle.PANEL) }
+            val strip = column().apply { gravity = Gravity.CENTER; setPadding(dp(4), dp(5), dp(4), dp(5)); setBackgroundColor(FusionStyle.PANEL) }
             strip.addView(text(if (deck == 0) "CHANNEL A" else "CHANNEL B", 8f, accent, true).apply { gravity = Gravity.CENTER }, full())
-            val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
             listOf("BASS", "MID", "TREBLE").forEachIndexed { band, label ->
                 val control = column().apply { gravity = Gravity.CENTER }
                 control.addView(text(label, 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
-                control.addView(RotaryEqKnobView(this, accent, 50) { value ->
-                    // Left = fully cut, centre = flat/normal, right = boost.
+                control.addView(VerticalEqFaderView(this, accent, 50) { value ->
                     setEqBand(deck, band, ((value - 50) * 30).coerceIn(-1500, 1500))
-                }, LinearLayout.LayoutParams(dp(43), dp(43)).apply { gravity = Gravity.CENTER; topMargin = dp(3) })
-                control.addView(text("OFF   NORMAL   HIGH", 5f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER; maxLines = 1 }, full())
-                eqRow.addView(control, LinearLayout.LayoutParams(0, -2, 1f))
+                }, LinearLayout.LayoutParams(dp(34), dp(88)).apply { gravity = Gravity.CENTER; topMargin = dp(3) })
+                row.addView(control, LinearLayout.LayoutParams(0, -2, 1f))
             }
-            strip.addView(eqRow, full())
+            val fx = column().apply { gravity = Gravity.CENTER }
+            fx.addView(text("FX", 7f, accent, true).apply { gravity = Gravity.CENTER }, full())
+            fx.addView(RotaryEqKnobView(this, accent, 0) { value ->
+                try {
+                    bassEffects[deck]?.setStrength((value * 10).toShort())
+                    bassEffects[deck]?.enabled = value > 0
+                    bassOn[deck] = value > 0
+                } catch (_: Exception) {}
+            }, LinearLayout.LayoutParams(dp(43), dp(43)).apply { gravity = Gravity.CENTER; topMargin = dp(8) })
+            row.addView(fx, LinearLayout.LayoutParams(0, -2, 1f))
+            strip.addView(row, full())
             panel.addView(strip, margin(0, 5, 0, 2))
         }
+        var searchDeck = 0
+        val searchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dp(2), dp(5), dp(2), dp(5)); setBackgroundColor(FusionStyle.PANEL) }
+        searchRow.addView(actionButton("A", FusionStyle.CYAN) { searchDeck = 0; masterDeck = 0 }, LinearLayout.LayoutParams(dp(36), dp(34)))
+        val search = column().apply { gravity = Gravity.CENTER }
+        search.addView(text("TRACK SEARCH", 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
+        search.addView(JogWheelView(this, FusionStyle.TEXT) { delta ->
+            try {
+                val player = players[searchDeck]
+                if (player != null && player.duration > 0) player.seekTo((player.currentPosition + delta.toInt()).coerceIn(0, player.duration))
+            } catch (_: Exception) {}
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.CENTER; topMargin = dp(2) })
+        searchRow.addView(search, LinearLayout.LayoutParams(0, -2, 1f))
+        searchRow.addView(actionButton("B", FusionStyle.ORANGE) { searchDeck = 1; masterDeck = 1 }, LinearLayout.LayoutParams(dp(36), dp(34)))
+        panel.addView(searchRow, margin(0, 5, 0, 0))
         panel.addView(crossfaderPanel(), margin(0, 6, 0, 0))
         panel.addView(actionButton("AUTO MIX", FusionStyle.CYAN) { startAutoMix() }, margin(0, 6, 0, 0))
         return panel
@@ -1354,6 +1376,39 @@ class MainActivity : Activity() {
         reverbEffects.forEach { try { it?.release() } catch (_: Exception) {} }
         super.onDestroy()
     }
+}
+
+private class VerticalEqFaderView(
+    context: android.content.Context,
+    private val accent: Int,
+    initial: Int,
+    private val onValue: (Int) -> Unit
+) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var value = initial.coerceIn(0, 100)
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.action == android.view.MotionEvent.ACTION_DOWN || event.action == android.view.MotionEvent.ACTION_MOVE) {
+            parent?.requestDisallowInterceptTouchEvent(true)
+            value = (100 - (event.y / height.coerceAtLeast(1) * 100f).toInt()).coerceIn(0, 100)
+            onValue(value); invalidate(); return true
+        }
+        if (event.action == android.view.MotionEvent.ACTION_UP) { performClick(); return true }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val top = dp(7).toFloat()
+        val bottom = height - dp(7).toFloat()
+        paint.color = 0xFF394149.toInt()
+        paint.strokeWidth = dp(4).toFloat()
+        canvas.drawLine(cx, top, cx, bottom, paint)
+        val y = bottom - (bottom - top) * value / 100f
+        paint.color = accent
+        canvas.drawRoundRect(cx - dp(5), y - dp(5), cx + dp(5), y + dp(5), dp(3).toFloat(), dp(3).toFloat(), paint)
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
 
 private class RotaryEqKnobView(
