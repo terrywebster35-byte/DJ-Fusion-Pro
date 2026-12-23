@@ -267,9 +267,11 @@ class MainActivity : Activity() {
         panel.addView(cueRow, full())
 
         val deckTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val keyButton = actionButton("KEY LOCK: ON", accent) {
+        lateinit var keyButton: Button
+        keyButton = actionButton("KEY LOCK: ON", accent) {
             keyLock[deck] = !keyLock[deck]
-            (it as Button).text = if (keyLock[deck]) "KEY LOCK: ON" else "KEY LOCK: OFF"
+            keyButton.text = if (keyLock[deck]) "KEY LOCK: ON" else "KEY LOCK: OFF"
+            status[deck]?.text = keyButton.text.toString()
             applyPitch(deck)
         }
         deckTools.addView(keyButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
