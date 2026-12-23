@@ -150,78 +150,98 @@ class MainActivity : Activity() {
     private fun buildInterface() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(22))
+            setPadding(dp(7), dp(6), dp(7), dp(8))
             setBackgroundColor(FusionStyle.BG)
         }
 
+        // Compact top bar, modelled on a traditional two-deck DJ workstation.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setBackgroundColor(FusionStyle.PANEL2)
         }
-        val logo = ImageView(this).apply {
-            setImageResource(com.djfusionpro.R.drawable.ic_dj_fusion)
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        }
-        header.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-            setMargins(0, 0, dp(10), 0)
-        })
-        val brand = column()
-        brand.addView(text("DJ FUSION", 21f, FusionStyle.TEXT, true))
-        brand.addView(text("PRO  •  PERFORMANCE MIXER", 9f, FusionStyle.CYAN, true))
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(pill("ANDROID BETA", FusionStyle.CYAN))
+        header.addView(text("DJ FUSION PRO", 15f, FusionStyle.TEXT, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(pill("2 DECK • ANDROID", FusionStyle.CYAN))
         page.addView(header, full())
 
-        val master = LinearLayout(this).apply {
+        // Shared top waveform strip: Deck A on the left, Deck B on the right.
+        val waveRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setBackgroundColor(FusionStyle.PANEL)
+        }
+        for (deck in 0..1) {
+            val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
+            val waveColumn = column().apply { setPadding(dp(3), dp(2), dp(3), dp(2)) }
+            val waveHeader = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            waveHeader.addView(text(if (deck == 0) "A" else "B", 10f, accent, true),
+                LinearLayout.LayoutParams(dp(18), -2))
+            waveHeader.addView(text(if (deck == 0) "DECK A WAVEFORM" else "DECK B WAVEFORM", 8f, FusionStyle.MUTED, true),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            waveColumn.addView(waveHeader, full())
+            val waveform = WaveformView(this, accent,
+                { players[deck]?.currentPosition?.toLong() ?: 0L },
+                { try { players[deck]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
+                { target -> try { players[deck]?.seekTo(target.toInt()) } catch (_: Exception) {} })
+            waveforms[deck] = waveform
+            waveColumn.addView(waveform, LinearLayout.LayoutParams(-1, dp(66)).apply { topMargin = dp(2) })
+            waveRow.addView(waveColumn, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            })
+        }
+        page.addView(waveRow, margin(0, 5, 0, 5))
+
+        // Deck A / central mixer / Deck B, matching the reference's main working area.
+        val performance = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        performance.addView(compactDeckPanel(0),
+            LinearLayout.LayoutParams(0, -2, 1.12f).apply { setMargins(0, 0, dp(3), 0) })
+        performance.addView(mixerPanel(),
+            LinearLayout.LayoutParams(0, -2, 0.76f).apply { setMargins(dp(2), 0, dp(2), 0) })
+        performance.addView(compactDeckPanel(1),
+            LinearLayout.LayoutParams(0, -2, 1.12f).apply { setMargins(dp(3), 0, 0, 0) })
+        page.addView(performance, full())
+
+        // Browser / playlist is deliberately placed beneath the decks.
+        val library = column().apply {
+            setPadding(dp(9), dp(7), dp(9), dp(7))
+            setBackgroundColor(FusionStyle.PANEL)
+        }
+        val libraryHead = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            setBackgroundColor(FusionStyle.PANEL)
         }
-        master.addView(text("MASTER", 10f, FusionStyle.MUTED, true), LinearLayout.LayoutParams(0, -2, 1f))
-        master.addView(text("●  AUDIO ENGINE READY", 9f, FusionStyle.CYAN, true))
-        page.addView(master, margin(0, 12, 0, 10))
-
-        if (isWideLayout()) {
-            val performance = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
-            performance.addView(compactDeckPanel(0), LinearLayout.LayoutParams(0, -2, 1.18f).apply { setMargins(0, 0, dp(5), dp(8)) })
-            performance.addView(mixerPanel(), LinearLayout.LayoutParams(0, -2, 0.78f).apply { setMargins(dp(3), 0, dp(3), dp(8)) })
-            performance.addView(compactDeckPanel(1), LinearLayout.LayoutParams(0, -2, 1.18f).apply { setMargins(dp(5), 0, 0, dp(8)) })
-            page.addView(performance, full())
-            val utilityRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
-            utilityRow.addView(controllerPanel(), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(5), dp(8)) })
-            utilityRow.addView(featureModules(), LinearLayout.LayoutParams(0, -2, 1.25f).apply { setMargins(dp(5), 0, 0, dp(8)) })
-            page.addView(utilityRow, full())
-        } else {
-            page.addView(deckPanel(0), margin(0, 0, 0, 10))
-            page.addView(mixerPanel(), margin(0, 0, 0, 10))
-            page.addView(controllerPanel(), margin(0, 0, 0, 10))
-            page.addView(featureModules(), margin(0, 0, 0, 10))
-            page.addView(deckPanel(1), margin(0, 0, 0, 10))
-        }
-
-        val library = column().apply {
-            setPadding(dp(13), dp(12), dp(13), dp(12))
-            setBackgroundColor(FusionStyle.PANEL)
-        }
-        library.addView(text("MUSIC LIBRARY", 12f, FusionStyle.TEXT, true))
-        library.addView(text("Build a multi-track queue and let Automix transition between decks.", 11f, FusionStyle.MUTED))
+        libraryHead.addView(text("MUSIC LIBRARY", 11f, FusionStyle.TEXT, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        libraryHead.addView(text("TRACKS / PLAYLIST", 8f, FusionStyle.MUTED, true))
+        library.addView(libraryHead, full())
         val playlistActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         playlistActions.addView(actionButton("ADD TRACKS", FusionStyle.CYAN) { selectPlaylistTracks() },
-            LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(2), dp(8), dp(3), 0) })
+            LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(2), dp(5), dp(3), 0) })
         playlistActions.addView(actionButton("PLAY AUTOMIX", FusionStyle.ORANGE) { startPlaylist() },
-            LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(3), dp(8), dp(2), 0) })
+            LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(3), dp(5), dp(3), 0) })
         playlistActions.addView(actionButton("CLEAR", FusionStyle.PANEL2) { clearPlaylist() },
-            LinearLayout.LayoutParams(dp(76), dp(40)).apply { setMargins(dp(3), dp(8), dp(2), 0) })
+            LinearLayout.LayoutParams(dp(68), dp(36)).apply { setMargins(dp(3), dp(5), dp(2), 0) })
         library.addView(playlistActions, full())
-        playlistListLabel = text("Playlist is empty", 10f, FusionStyle.MUTED).apply { setPadding(0, dp(8), 0, 0) }
+        playlistListLabel = text("No tracks in the playlist", 9f, FusionStyle.MUTED).apply {
+            setPadding(dp(3), dp(5), dp(3), dp(2))
+            maxLines = 2
+        }
         library.addView(playlistListLabel, full())
-        page.addView(library, margin(0, 0, 0, 8))
-        if (!isWideLayout()) page.addView(musicServicesPanel(), margin(0, 0, 0, 8))
-        page.addView(text("DJ FUSION PRO  •  ORIGINAL INTERFACE", 9f, FusionStyle.MUTED, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-        }, full())
+        page.addView(library, margin(0, 5, 0, 5))
+
+        // Secondary panels remain available below the browser, not between decks and mixer.
+        val extras = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+        extras.addView(controllerPanel(), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(3), 0) })
+        extras.addView(featureModules(), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, 0, 0) })
+        page.addView(extras, full())
 
         setContentView(ScrollView(this).apply {
             isFillViewport = true
@@ -252,12 +272,6 @@ class MainActivity : Activity() {
         panel.addView(labels[deck], full())
         status[deck] = text("BPM —  •  KEY —  •  00:00 / --:--", 8f, FusionStyle.MUTED)
         panel.addView(status[deck], full())
-        val waveform = WaveformView(this, accent,
-            { players[deck]?.currentPosition?.toLong() ?: 0L },
-            { try { players[deck]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
-            { target -> try { players[deck]?.seekTo(target.toInt()) } catch (_: Exception) {} })
-        waveforms[deck] = waveform
-        panel.addView(waveform, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(5) })
         val record = RecordView(this, accent, name)
         recordViews[deck] = record
         panel.addView(record, LinearLayout.LayoutParams(dp(104), dp(104)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(5); bottomMargin = dp(3) })
