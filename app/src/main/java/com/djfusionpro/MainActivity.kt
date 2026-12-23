@@ -190,12 +190,16 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.TOP
         }
+        performance.addView(sideControlPanel(0),
+            LinearLayout.LayoutParams(0, -2, 0.42f).apply { setMargins(0, 0, dp(3), 0) })
         performance.addView(deckPanel(0),
-            LinearLayout.LayoutParams(0, -2, 1.12f).apply { setMargins(0, 0, dp(3), 0) })
+            LinearLayout.LayoutParams(0, -2, 1.08f).apply { setMargins(dp(2), 0, dp(3), 0) })
         performance.addView(mixerPanel(),
-            LinearLayout.LayoutParams(0, -2, 0.76f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            LinearLayout.LayoutParams(0, -2, 0.78f).apply { setMargins(dp(2), 0, dp(2), 0) })
         performance.addView(deckPanel(1),
-            LinearLayout.LayoutParams(0, -2, 1.12f).apply { setMargins(dp(3), 0, 0, 0) })
+            LinearLayout.LayoutParams(0, -2, 1.08f).apply { setMargins(dp(3), 0, dp(2), 0) })
+        performance.addView(sideControlPanel(1),
+            LinearLayout.LayoutParams(0, -2, 0.42f).apply { setMargins(dp(3), 0, 0, 0) })
         page.addView(performance, full())
 
         // Browser / playlist is deliberately placed beneath the decks.
@@ -356,6 +360,40 @@ class MainActivity : Activity() {
             (it as Button).text = if (keyLock[deck]) "KEY LOCK" else "KEY UNLOCK"
         }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
         panel.addView(fxRow, full())
+        return panel
+    }
+
+    private fun sideControlPanel(deck: Int): View {
+        val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
+        val panel = column().apply {
+            setPadding(dp(5), dp(8), dp(5), dp(8))
+            setBackgroundColor(FusionStyle.PANEL)
+        }
+        panel.addView(text(if (deck == 0) "EFFECTS" else "SAMPLES", 9f, FusionStyle.TEXT, true), full())
+        if (deck == 0) {
+            val fx = listOf("FILTER", "ECHO", "REVERB", "FLANGER", "PHASER", "BASS FX")
+            fx.forEach { label ->
+                panel.addView(actionButton(label, FusionStyle.PANEL2) {
+                    when (label) {
+                        "REVERB" -> toggleReverb(deck)
+                        "BASS FX" -> toggleBass(deck)
+                        else -> status[deck]?.text = "$label CONTROL SELECTED"
+                    }
+                }, margin(0, 4, 0, 0))
+            }
+            panel.addView(text("FX SELECT", 7f, FusionStyle.MUTED, true), margin(0, 8, 0, 2))
+            panel.addView(actionButton("FX 1", accent) { status[deck]?.text = "FX 1 SELECTED" }, full())
+            panel.addView(actionButton("FX 2", FusionStyle.PANEL2) { status[deck]?.text = "FX 2 SELECTED" }, margin(0, 3, 0, 0))
+        } else {
+            panel.addView(text("SAMPLE BANK", 7f, FusionStyle.MUTED, true), margin(0, 3, 0, 3))
+            for (i in 1..8) {
+                panel.addView(actionButton("SAMPLE $i", FusionStyle.PANEL2) {
+                    status[deck]?.text = "SAMPLE $i — LOAD AUDIO TO ASSIGN"
+                }, margin(0, 3, 0, 0))
+            }
+            panel.addView(text("SAMPLER PADS", 7f, FusionStyle.MUTED, true), margin(0, 8, 0, 2))
+            panel.addView(actionButton("PAD MODE", accent) { status[deck]?.text = "SAMPLER PAD MODE" }, full())
+        }
         return panel
     }
 
