@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.media.audiofx.Equalizer
+import android.media.audiofx.BassBoost
+import android.media.audiofx.PresetReverb
 import android.os.Handler
 import android.os.Looper
 import android.net.Uri
@@ -43,6 +45,13 @@ class MainActivity : Activity() {
     private val loopEnabled = booleanArrayOf(false, false)
     private val equalizers = arrayOfNulls<Equalizer>(2)
     private val progressBars = arrayOfNulls<SeekBar>(2)
+    private val pitchBars = arrayOfNulls<SeekBar>(2)
+    private val hotCues = Array(2) { LongArray(4) { -1L } }
+    private val keyLock = booleanArrayOf(true, true)
+    private val bassEffects = arrayOfNulls<BassBoost>(2)
+    private val reverbEffects = arrayOfNulls<PresetReverb>(2)
+    private val bassOn = booleanArrayOf(false, false)
+    private val reverbOn = booleanArrayOf(false, false)
     private val pitchLabels = arrayOfNulls<TextView>(2)
     private val seeking = booleanArrayOf(false, false)
     private val handler = Handler(Looper.getMainLooper())
@@ -234,12 +243,58 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
         panel.addView(loopRow, full())
 
+        panel.addView(text("HOT CUES  •  TAP TO SET / JUMP", 9f, FusionStyle.MUTED, true).apply {
+            setPadding(0, dp(9), 0, dp(3))
+        }, full())
+        val cueRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (cue in 0..3) {
+            val pad = actionButton("CUE ${cue + 1}", FusionStyle.PANEL2) {
+                val player = players[deck]
+                if (player == null) {
+                    status[deck]?.text = "LOAD A TRACK FIRST"
+                } else if (hotCues[deck][cue] < 0L) {
+                    hotCues[deck][cue] = player.currentPosition.toLong()
+                    status[deck]?.text = "CUE ${cue + 1} STORED"
+                } else {
+                    player.seekTo(hotCues[deck][cue].toInt())
+                    status[deck]?.text = "JUMPED TO CUE ${cue + 1}"
+                }
+            }
+            cueRow.addView(pad, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            })
+        }
+        panel.addView(cueRow, full())
+
+        val deckTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val keyButton = actionButton("KEY LOCK: ON", accent) {
+            keyLock[deck] = !keyLock[deck]
+            (it as Button).text = if (keyLock[deck]) "KEY LOCK: ON" else "KEY LOCK: OFF"
+            applyPitch(deck)
+        }
+        deckTools.addView(keyButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            setMargins(dp(2), dp(5), dp(2), 0)
+        })
+        deckTools.addView(actionButton("RESET PITCH", FusionStyle.PANEL2) {
+            pitchBars[deck]?.progress = 80
+        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            setMargins(dp(2), dp(5), dp(2), 0)
+        })
+        panel.addView(deckTools, full())
+
+        val fxRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fxRow.addView(actionButton("BASS BOOST", FusionStyle.PANEL2) { toggleBass(deck) },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
+        fxRow.addView(actionButton("REVERB", FusionStyle.PANEL2) { toggleReverb(deck) },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
+        panel.addView(fxRow, full())
+
         panel.addView(text("PITCH / TEMPO", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(8), 0, 0)
         }, full())
         pitchLabels[deck] = text("0.0%", 9f, accent, true)
         panel.addView(pitchLabels[deck], full())
-        panel.addView(SeekBar(this).apply {
+        pitchBars[deck] = SeekBar(this).apply {
             max = 160
             progress = 80
             progressTintList = android.content.res.ColorStateList.valueOf(accent)
@@ -248,13 +303,13 @@ class MainActivity : Activity() {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                     val percent = (value - 80) / 10f
                     pitchLabels[deck]?.text = String.format(java.util.Locale.US, "%+.1f%%", percent)
-                    try { players[deck]?.playbackParams = PlaybackParams().setSpeed(1f + percent / 100f).setPitch(1f) }
-                    catch (_: Exception) {}
+                    applyPitch(deck)
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
-        }, full())
+        }
+        panel.addView(pitchBars[deck], full())
 
         panel.addView(text("3-BAND EQ", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(6), 0, 0)
@@ -292,9 +347,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        heading.addView(text("4-CHANNEL MIXER", 12f, FusionStyle.TEXT, true),
+        heading.addView(text("2-DECK MIXER", 12f, FusionStyle.TEXT, true),
             LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(pill("CH 1–2 ACTIVE", FusionStyle.CYAN))
+        heading.addView(pill("2 DECKS ACTIVE", FusionStyle.CYAN))
         panel.addView(heading, full())
 
         val strips = LinearLayout(this).apply {
@@ -302,7 +357,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(4))
         }
-        for (channel in 0..3) {
+        for (channel in 0..1) {
             val active = channel < 2
             val accent = if (channel % 2 == 0) FusionStyle.CYAN else FusionStyle.ORANGE
             val strip = column().apply {
@@ -370,7 +425,7 @@ class MainActivity : Activity() {
         panel.addView(text("MASTER CROSSFADER", 8f, FusionStyle.MUTED, true).apply {
             gravity = Gravity.CENTER
         }, full())
-        panel.addView(text("EQ, channel filters and FX controls are planned for the next engine stage.",
+        panel.addView(text("Independent deck gain • smooth crossfader • per-deck EQ and effects",
             8f, FusionStyle.MUTED).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(7), 0, 0)
@@ -432,9 +487,23 @@ class MainActivity : Activity() {
             player.setOnPreparedListener {
                 players[deck] = it
                 try { equalizers[deck]?.release() } catch (_: Exception) {}
+                try { bassEffects[deck]?.release() } catch (_: Exception) {}
+                try { reverbEffects[deck]?.release() } catch (_: Exception) {}
                 try {
                     equalizers[deck] = Equalizer(0, it.audioSessionId).apply { enabled = true }
                 } catch (_: Exception) { equalizers[deck] = null }
+                try {
+                    bassEffects[deck] = BassBoost(0, it.audioSessionId).apply {
+                        setStrength(500.toShort())
+                        enabled = bassOn[deck]
+                    }
+                } catch (_: Exception) { bassEffects[deck] = null }
+                try {
+                    reverbEffects[deck] = PresetReverb(0, it.audioSessionId).apply {
+                        preset = PresetReverb.PRESET_MEDIUMROOM
+                        enabled = reverbOn[deck]
+                    }
+                } catch (_: Exception) { reverbEffects[deck] = null }
                 it.start()
                 labels[deck]?.text = uri.lastPathSegment ?: "Audio track loaded"
                 status[deck]?.text = "00:00 / ${timeText(it.duration)}  •  BPM --  •  KEY --"
@@ -465,11 +534,33 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun applyPitch(deck: Int) {
+        val value = pitchBars[deck]?.progress ?: 80
+        val speed = 1f + (value - 80) / 10f / 100f
+        try {
+            players[deck]?.playbackParams = PlaybackParams()
+                .setSpeed(speed)
+                .setPitch(if (keyLock[deck]) 1f else speed)
+        } catch (_: Exception) {}
+    }
+
+    private fun toggleBass(deck: Int) {
+        bassOn[deck] = !bassOn[deck]
+        try { bassEffects[deck]?.enabled = bassOn[deck] } catch (_: Exception) {}
+        status[deck]?.text = if (bassOn[deck]) "BASS BOOST ON" else "BASS BOOST OFF"
+    }
+
+    private fun toggleReverb(deck: Int) {
+        reverbOn[deck] = !reverbOn[deck]
+        try { reverbEffects[deck]?.enabled = reverbOn[deck] } catch (_: Exception) {}
+        status[deck]?.text = if (reverbOn[deck]) "REVERB ON" else "REVERB OFF"
+    }
+
     private fun applyMix() {
-        for (i in 0..1) {
-            val gain = volumes[i] * if (i == 0) (1f - crossfade) else crossfade
-            players[i]?.setVolume(gain, gain)
-        }
+        val a = kotlin.math.cos(crossfade * Math.PI / 2.0).toFloat()
+        val b = kotlin.math.sin(crossfade * Math.PI / 2.0).toFloat()
+        players[0]?.setVolume(volumes[0] * a, volumes[0] * a)
+        players[1]?.setVolume(volumes[1] * b, volumes[1] * b)
     }
 
     private fun setEqBand(deck: Int, logicalBand: Int, level: Int) {
@@ -537,6 +628,8 @@ class MainActivity : Activity() {
         handler.removeCallbacks(progressTask)
         players.forEach { it?.release() }
         equalizers.forEach { try { it?.release() } catch (_: Exception) {} }
+        bassEffects.forEach { try { it?.release() } catch (_: Exception) {} }
+        reverbEffects.forEach { try { it?.release() } catch (_: Exception) {} }
         super.onDestroy()
     }
 }
