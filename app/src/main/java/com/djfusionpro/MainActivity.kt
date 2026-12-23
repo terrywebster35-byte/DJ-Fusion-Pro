@@ -1,6 +1,7 @@
 package com.djfusionpro
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -18,6 +19,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -55,6 +57,8 @@ class MainActivity : Activity() {
     private val reverbOn = booleanArrayOf(false, false)
     private val pitchLabels = arrayOfNulls<TextView>(2)
     private val seeking = booleanArrayOf(false, false)
+    private val bpmValues = arrayOf("—", "—")
+    private val keyValues = arrayOf("—", "—")
     private val handler = Handler(Looper.getMainLooper())
     private var crossfade = 0.5f
     private val progressTask = object : Runnable {
@@ -66,6 +70,7 @@ class MainActivity : Activity() {
                     val duration = player.duration.coerceAtLeast(1)
                     if (!seeking[deck]) progressBars[deck]?.progress =
                         (position.toLong() * 1000L / duration).toInt()
+                    waveforms[deck]?.refresh()
                     if (loopEnabled[deck] && loopOuts[deck] > loopIns[deck] &&
                         position >= loopOuts[deck]) player.seekTo(loopIns[deck].toInt())
                 } catch (_: Exception) {}
@@ -152,7 +157,10 @@ class MainActivity : Activity() {
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
         }
         panel.addView(labels[deck], full())
-        status[deck] = text("00:00  /  --:--       BPM --.-       KEY --", 10f, FusionStyle.MUTED)
+        status[deck] = text("00:00 / --:--   •   BPM —   •   KEY —", 10f, FusionStyle.MUTED).apply {
+            setOnClickListener { editTrackAnalysis(deck) }
+            setOnLongClickListener { editTrackAnalysis(deck); true }
+        }
         panel.addView(status[deck], full())
 
         val waveform = WaveformView(this, accent) {
@@ -574,7 +582,9 @@ class MainActivity : Activity() {
                 } catch (_: Exception) { reverbEffects[deck] = null }
                 it.start()
                 labels[deck]?.text = uri.lastPathSegment ?: "Audio track loaded"
-                status[deck]?.text = "00:00 / ${timeText(it.duration)}  •  BPM --  •  KEY --"
+                bpmValues[deck] = "—"
+                keyValues[deck] = "—"
+                updateTrackStatus(deck, 0, it.duration)
                 progressBars[deck]?.progress = 0
                 applyMix()
             }
@@ -587,6 +597,37 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             labels[deck]?.text = "Could not open audio file"
         }
+    }
+
+    private fun updateTrackStatus(deck: Int, position: Int, duration: Int) {
+        status[deck]?.text = String.format(java.util.Locale.US, "%s / %s   •   BPM %s   •   KEY %s", timeText(position), timeText(duration), bpmValues[deck], keyValues[deck])
+    }
+
+    private fun editTrackAnalysis(deck: Int) {
+        if (players[deck] == null) { status[deck]?.text = "LOAD A TRACK FIRST"; return }
+        val form = column().apply { setPadding(dp(20), dp(8), dp(20), 0) }
+        val bpmInput = EditText(this).apply {
+            hint = "BPM (e.g. 124.0)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(if (bpmValues[deck] == "—") "" else bpmValues[deck])
+        }
+        val keyInput = EditText(this).apply {
+            hint = "Musical key (e.g. Am, 8A, C major)"
+            setText(if (keyValues[deck] == "—") "" else keyValues[deck])
+        }
+        form.addView(bpmInput, full())
+        form.addView(keyInput, full())
+        AlertDialog.Builder(this).setTitle(if (deck == 0) "DECK A TRACK INFO" else "DECK B TRACK INFO")
+            .setMessage("Enter the BPM and key for this track.")
+            .setView(form).setNegativeButton("CANCEL", null)
+            .setNeutralButton("CLEAR") { _, _ ->
+                bpmValues[deck] = "—"; keyValues[deck] = "—"
+                players[deck]?.let { updateTrackStatus(deck, it.currentPosition, it.duration) }
+            }.setPositiveButton("SAVE") { _, _ ->
+                bpmValues[deck] = bpmInput.text.toString().trim().ifEmpty { "—" }
+                keyValues[deck] = keyInput.text.toString().trim().ifEmpty { "—" }
+                players[deck]?.let { updateTrackStatus(deck, it.currentPosition, it.duration) }
+            }.show()
     }
 
     private fun toggle(deck: Int) {
@@ -781,7 +822,7 @@ private class WaveformView(
         canvas.drawColor(0xFF0A1019.toInt())
         val mid = height / 2f
         val step = width.toFloat() / barCount
-        val durationPosition = (positionMs().coerceAtLeast(0L) / 180L).toInt()
+        val durationPosition = (positionMs().coerceAtLeast(0L) / 500L).toInt()
         val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
         val playedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFECF7FF.toInt() }
         val barWidth = (step * 0.62f).coerceAtLeast(1f)
