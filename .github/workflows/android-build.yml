@@ -23,10 +23,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload debug APK
+      - name: Rename APK for release
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/DJ-Fusion-Pro-v1.0.apk
+      - name: Upload DJ Fusion Pro v1.0 APK
         uses: actions/upload-artifact@v4
         with:
-          name: DJ-Fusion-Pro-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: DJ-Fusion-Pro-v1.0
+          path: app/build/outputs/apk/debug/DJ-Fusion-Pro-v1.0.apk
           if-no-files-found: error
           retention-days: 14
