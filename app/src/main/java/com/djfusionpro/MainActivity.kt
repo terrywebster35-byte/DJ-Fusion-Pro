@@ -369,6 +369,40 @@ class MainActivity : Activity() {
         return panel
     }
 
+    private fun pitchControlView(deck: Int): View {
+        val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
+        val panel = column().apply { gravity = Gravity.CENTER; setPadding(dp(1), dp(2), dp(1), dp(2)) }
+        pitchLabels[deck] = text("+0.0%", 8f, accent, true).apply { gravity = Gravity.CENTER }
+        panel.addView(pitchLabels[deck], LinearLayout.LayoutParams(-1, dp(17)))
+        pitchBars[deck] = SeekBar(this).apply {
+            max = 160
+            progress = 80
+            rotation = -90f
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    val percent = (value - 80) / 10f
+                    pitchLabels[deck]?.text = String.format(java.util.Locale.US, "%+.1f%%", percent)
+                    applyPitch(deck)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }
+        panel.addView(pitchBars[deck], LinearLayout.LayoutParams(dp(112), dp(28)).apply { gravity = Gravity.CENTER })
+        val steps = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        steps.addView(actionButton("−", FusionStyle.PANEL2) {
+            pitchBars[deck]?.let { it.progress = (it.progress - 1).coerceAtLeast(0) }
+        }, LinearLayout.LayoutParams(0, dp(27), 1f).apply { setMargins(dp(1), dp(2), dp(1), 0) })
+        steps.addView(actionButton("+", FusionStyle.PANEL2) {
+            pitchBars[deck]?.let { it.progress = (it.progress + 1).coerceAtMost(160) }
+        }, LinearLayout.LayoutParams(0, dp(27), 1f).apply { setMargins(dp(1), dp(2), dp(1), 0) })
+        panel.addView(steps, LinearLayout.LayoutParams(-1, dp(30)))
+        panel.addView(text("PITCH", 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(15)))
+        return panel
+    }
+
     private fun sideControlPanel(deck: Int): View {
         val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
         val name = if (deck == 0) "A" else "B"
@@ -376,8 +410,8 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(8), dp(5), dp(8))
             setBackgroundColor(FusionStyle.PANEL)
         }
-        panel.addView(text("DECK $name TOOLS", 9f, accent, true), full())
-        panel.addView(text("LIVE AUDIO CONTROLS", 7f, FusionStyle.MUTED, true), margin(0, 3, 0, 4))
+        panel.addView(text("FX • DECK $name", 9f, accent, true), full())
+        panel.addView(text("EFFECTS / CONTROL", 7f, FusionStyle.MUTED, true), margin(0, 3, 0, 4))
         panel.addView(actionButton(if (bassOn[deck]) "BASS FX ON" else "BASS FX", FusionStyle.PANEL2) {
             toggleBass(deck)
             buildInterface()
@@ -459,6 +493,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        if (deck == 0) controls.addView(pitchControlView(deck),
+            LinearLayout.LayoutParams(dp(42), dp(142)).apply { setMargins(0, 0, dp(5), 0) })
         controls.addView(JogWheelView(this, accent) { deltaMs ->
             val player = players[deck]
             if (player != null) {
@@ -468,6 +504,8 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {}
             }
         }, LinearLayout.LayoutParams(dp(132), dp(132)))
+        if (deck == 1) controls.addView(pitchControlView(deck),
+            LinearLayout.LayoutParams(dp(42), dp(142)).apply { setMargins(dp(5), 0, 0, 0) })
         val right = column().apply { setPadding(dp(8), 0, 0, 0) }
         val primary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         primary.addView(actionButton("LOAD", accent) { selectAudio(deck) },
@@ -578,28 +616,6 @@ class MainActivity : Activity() {
         fxRow.addView(actionButton("REVERB", FusionStyle.PANEL2) { toggleReverb(deck) },
             LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
         panel.addView(fxRow, full())
-
-        panel.addView(text("PITCH / TEMPO", 9f, FusionStyle.MUTED, true).apply {
-            setPadding(0, dp(8), 0, 0)
-        }, full())
-        pitchLabels[deck] = text("0.0%", 9f, accent, true)
-        panel.addView(pitchLabels[deck], full())
-        pitchBars[deck] = SeekBar(this).apply {
-            max = 160
-            progress = 80
-            progressTintList = android.content.res.ColorStateList.valueOf(accent)
-            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    val percent = (value - 80) / 10f
-                    pitchLabels[deck]?.text = String.format(java.util.Locale.US, "%+.1f%%", percent)
-                    applyPitch(deck)
-                }
-                override fun onStartTrackingTouch(bar: SeekBar?) {}
-                override fun onStopTrackingTouch(bar: SeekBar?) {}
-            })
-        }
-        panel.addView(pitchBars[deck], full())
 
         panel.addView(text("STEMS  •  VOCALS / INSTRUMENTAL", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(9), 0, dp(2))
