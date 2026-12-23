@@ -7,6 +7,10 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.media.MediaPlayer
+import android.media.PlaybackParams
+import android.media.audiofx.Equalizer
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -33,7 +37,32 @@ class MainActivity : Activity() {
     private val labels = arrayOfNulls<TextView>(2)
     private val status = arrayOfNulls<TextView>(2)
     private val volumes = floatArrayOf(1f, 1f)
+    private val cuePositions = longArrayOf(0L, 0L)
+    private val loopIns = longArrayOf(-1L, -1L)
+    private val loopOuts = longArrayOf(-1L, -1L)
+    private val loopEnabled = booleanArrayOf(false, false)
+    private val equalizers = arrayOfNulls<Equalizer>(2)
+    private val progressBars = arrayOfNulls<SeekBar>(2)
+    private val pitchLabels = arrayOfNulls<TextView>(2)
+    private val seeking = booleanArrayOf(false, false)
+    private val handler = Handler(Looper.getMainLooper())
     private var crossfade = 0.5f
+    private val progressTask = object : Runnable {
+        override fun run() {
+            for (deck in 0..1) {
+                val player = players[deck] ?: continue
+                try {
+                    val position = player.currentPosition
+                    val duration = player.duration.coerceAtLeast(1)
+                    if (!seeking[deck]) progressBars[deck]?.progress =
+                        (position.toLong() * 1000L / duration).toInt()
+                    if (loopEnabled[deck] && loopOuts[deck] > loopIns[deck] &&
+                        position >= loopOuts[deck]) player.seekTo(loopIns[deck].toInt())
+                } catch (_: Exception) {}
+            }
+            handler.postDelayed(this, 100L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +112,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, 0)
         }, full())
 
+        handler.post(progressTask)
         setContentView(ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(FusionStyle.BG)
@@ -118,6 +148,31 @@ class MainActivity : Activity() {
             bottomMargin = dp(8)
         })
 
+        val seek = SeekBar(this).apply {
+            max = 1000
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(FusionStyle.TEXT)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        val p = players[deck] ?: return
+                        if (p.duration > 0) status[deck]?.text =
+                            "${timeText((p.duration * value / 1000))} / ${timeText(p.duration)}"
+                    }
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) { seeking[deck] = true }
+                override fun onStopTrackingTouch(bar: SeekBar?) {
+                    val p = players[deck]
+                    if (p != null && p.duration > 0) p.seekTo(p.duration * progress / 1000)
+                    seeking[deck] = false
+                }
+            })
+        }
+        progressBars[deck] = seek
+        panel.addView(seek, full())
+
+
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -148,24 +203,82 @@ class MainActivity : Activity() {
         controls.addView(right, LinearLayout.LayoutParams(0, -2, 1f))
         panel.addView(controls, margin(0, 2, 0, 0))
 
-        val quick = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        listOf("CUE", "SYNC", "LOOP", "HOT CUE").forEach {
-            quick.addView(text(it, 9f, FusionStyle.MUTED, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(7), dp(9), dp(7), dp(2))
-                setBackgroundColor(FusionStyle.PANEL2)
-            }, LinearLayout.LayoutParams(0, dp(31), 1f).apply {
-                marginStart = dp(3); marginEnd = dp(3)
-            })
-        }
-        panel.addView(quick, margin(0, 9, 0, 0))
-        panel.addView(text("Performance controls shown as layout preview", 8f, FusionStyle.MUTED).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(5), 0, 0)
+        val transport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        transport.addView(actionButton("SET CUE", FusionStyle.PANEL2) {
+            cuePositions[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
+            status[deck]?.text = "CUE SET  ${timeText(cuePositions[deck].toInt())}"
+        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(8), dp(2), 0) })
+        transport.addView(actionButton("JUMP CUE", FusionStyle.PANEL2) {
+            players[deck]?.seekTo(cuePositions[deck].toInt())
+        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(8), dp(2), 0) })
+        transport.addView(actionButton(if (loopEnabled[deck]) "LOOP ON" else "LOOP", accent) {
+            loopEnabled[deck] = !loopEnabled[deck]
+            if (loopEnabled[deck] && (loopIns[deck] < 0 || loopOuts[deck] <= loopIns[deck])) {
+                loopIns[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
+                loopOuts[deck] = loopIns[deck] + 4000L
+            }
+            status[deck]?.text = if (loopEnabled[deck]) "LOOP ACTIVE" else "LOOP OFF"
+        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(8), dp(2), 0) })
+        panel.addView(transport, full())
+
+        val loopRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        loopRow.addView(actionButton("IN", FusionStyle.PANEL2) {
+            loopIns[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
+            status[deck]?.text = "LOOP IN SET"
+        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
+        loopRow.addView(actionButton("OUT", FusionStyle.PANEL2) {
+            loopOuts[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
+            if (loopOuts[deck] <= loopIns[deck]) status[deck]?.text = "OUT MUST FOLLOW IN"
+            else { loopEnabled[deck] = true; status[deck]?.text = "LOOP ACTIVE" }
+        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(5), dp(2), 0) })
+        panel.addView(loopRow, full())
+
+        panel.addView(text("PITCH / TEMPO", 9f, FusionStyle.MUTED, true).apply {
+            setPadding(0, dp(8), 0, 0)
         }, full())
+        pitchLabels[deck] = text("0.0%", 9f, accent, true)
+        panel.addView(pitchLabels[deck], full())
+        panel.addView(SeekBar(this).apply {
+            max = 160
+            progress = 80
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    val percent = (value - 80) / 10f
+                    pitchLabels[deck]?.text = String.format(java.util.Locale.US, "%+.1f%%", percent)
+                    try { players[deck]?.playbackParams = PlaybackParams().setSpeed(1f + percent / 100f).setPitch(1f) }
+                    catch (_: Exception) {}
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }, full())
+
+        panel.addView(text("3-BAND EQ", 9f, FusionStyle.MUTED, true).apply {
+            setPadding(0, dp(6), 0, 0)
+        }, full())
+        val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("LOW", "MID", "HIGH").forEachIndexed { band, name ->
+            val box = column().apply { gravity = Gravity.CENTER }
+            box.addView(text(name, 8f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER })
+            box.addView(SeekBar(this).apply {
+                max = 300
+                progress = 150
+                rotation = 0f
+                progressTintList = android.content.res.ColorStateList.valueOf(accent)
+                thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                        setEqBand(deck, band, (value - 150) * 10)
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+                })
+            }, LinearLayout.LayoutParams(-1, dp(28)))
+            eqRow.addView(box, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        panel.addView(eqRow, full())
         return panel
     }
 
@@ -317,9 +430,14 @@ class MainActivity : Activity() {
             player.setDataSource(this, uri)
             player.setOnPreparedListener {
                 players[deck] = it
+                try { equalizers[deck]?.release() } catch (_: Exception) {}
+                try {
+                    equalizers[deck] = Equalizer(0, it.audioSessionId).apply { enabled = true }
+                } catch (_: Exception) { equalizers[deck] = null }
                 it.start()
                 labels[deck]?.text = uri.lastPathSegment ?: "Audio track loaded"
-                status[deck]?.text = "PLAYING       BPM --.-       KEY --"
+                status[deck]?.text = "00:00 / ${timeText(it.duration)}  •  BPM --  •  KEY --"
+                progressBars[deck]?.progress = 0
                 applyMix()
             }
             player.setOnErrorListener { _, _, _ ->
@@ -351,6 +469,29 @@ class MainActivity : Activity() {
             val gain = volumes[i] * if (i == 0) (1f - crossfade) else crossfade
             players[i]?.setVolume(gain, gain)
         }
+    }
+
+    private fun setEqBand(deck: Int, logicalBand: Int, level: Int) {
+        try {
+            val eq = equalizers[deck] ?: return
+            if (eq.numberOfBands < 1) return
+            val targetHz = when (logicalBand) { 0 -> 100; 1 -> 1000; else -> 8000 }
+            var best: Short = 0
+            var distance = Int.MAX_VALUE
+            for (i in 0 until eq.numberOfBands) {
+                val range = eq.getBandFreqRange(i.toShort())
+                val centre = (range[0].toInt() + range[1].toInt()) / 2
+                val d = kotlin.math.abs(centre - targetHz * 1000)
+                if (d < distance) { distance = d; best = i.toShort() }
+            }
+            val bounded = level.coerceIn(eq.bandLevelRange[0].toInt(), eq.bandLevelRange[1].toInt())
+            eq.setBandLevel(best, bounded.toShort())
+        } catch (_: Exception) {}
+    }
+
+    private fun timeText(ms: Int): String {
+        val seconds = (ms.coerceAtLeast(0) / 1000)
+        return String.format(java.util.Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
     }
 
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -392,7 +533,9 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        handler.removeCallbacks(progressTask)
         players.forEach { it?.release() }
+        equalizers.forEach { try { it?.release() } catch (_: Exception) {} }
         super.onDestroy()
     }
 }
