@@ -506,6 +506,55 @@ class MainActivity : Activity() {
         return panel
     }
 
+
+    private fun separateDeck(deck: Int) {
+        val uri = loadedUris[deck]
+        if (uri == null) { stemStatus[deck]?.text = "LOAD A TRACK FIRST"; return }
+        stemStatus[deck]?.text = "STARTING AI SEPARATION..."
+        Thread {
+            try {
+                val result = StemSeparator.separate(this, uri) { percent, stage ->
+                    runOnUiThread { stemStatus[deck]?.text = "DECK " + (if (deck == 0) "A" else "B") + " • " + stage + " • " + percent + "%" }
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val old = players[deck]
+                    val wasPlaying = try { old?.isPlaying == true } catch (_: Exception) { false }
+                    val position = try { old?.currentPosition ?: 0 } catch (_: Exception) { 0 }
+                    try { old?.release() } catch (_: Exception) {}
+                    try { vocalPlayers[deck]?.release() } catch (_: Exception) {}
+                    val instrumental = MediaPlayer()
+                    val vocals = MediaPlayer()
+                    players[deck] = instrumental
+                    vocalPlayers[deck] = vocals
+                    instrumental.setDataSource(result.instrumental.absolutePath)
+                    vocals.setDataSource(result.vocals.absolutePath)
+                    var prepared = 0
+                    fun onReady() {
+                        prepared++
+                        if (prepared == 2) {
+                            val target = position.coerceAtMost(instrumental.duration)
+                            instrumental.seekTo(target)
+                            vocals.seekTo(target.coerceAtMost(vocals.duration))
+                            if (wasPlaying) { instrumental.start(); vocals.start() }
+                            stemReady[deck] = true
+                            stemStatus[deck]?.text = "DECK " + (if (deck == 0) "A" else "B") + " • VOCALS + INSTRUMENTAL READY"
+                            applyMix()
+                        }
+                    }
+                    instrumental.setOnPreparedListener { onReady() }
+                    vocals.setOnPreparedListener { onReady() }
+                    instrumental.setOnErrorListener { _, _, _ -> stemStatus[deck]?.text = "INSTRUMENTAL PLAYBACK FAILED"; true }
+                    vocals.setOnErrorListener { _, _, _ -> stemStatus[deck]?.text = "VOCAL PLAYBACK FAILED"; true }
+                    instrumental.prepareAsync()
+                    vocals.prepareAsync()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { stemStatus[deck]?.text = "SEPARATION FAILED: " + (e.message ?: "UNKNOWN ERROR") }
+            }
+        }.start()
+    }
+
     private fun crossfaderPanel(): View {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -730,6 +779,10 @@ class MainActivity : Activity() {
     }
 
     private fun loadAudio(deck: Int, uri: Uri, autoStart: Boolean) {
+        loadedUris[deck] = uri
+        stemReady[deck] = false
+        try { vocalPlayers[deck]?.release() } catch (_: Exception) {}
+        vocalPlayers[deck] = null
         val loadToken = ++loadTokens[deck]
         analysisTokens[deck]++
         try {
@@ -836,10 +889,12 @@ class MainActivity : Activity() {
             labels[deck]?.text = "Load a track first"
         } else if (player.isPlaying) {
             player.pause()
+            try { vocalPlayers[deck]?.pause() } catch (_: Exception) {}
             recordViews[deck]?.setPlaying(false)
             status[deck]?.text = "PAUSED"
         } else {
             player.start()
+            try { vocalPlayers[deck]?.start() } catch (_: Exception) {}
             recordViews[deck]?.setPlaying(true)
             status[deck]?.text = "PLAYING"
         }
@@ -998,10 +1053,14 @@ class MainActivity : Activity() {
     private fun applyMix() {
         val a = kotlin.math.cos(crossfade * Math.PI / 2.0).toFloat()
         val b = kotlin.math.sin(crossfade * Math.PI / 2.0).toFloat()
-        players[0]?.setVolume((volumes[0] * channelFaders[0] * a).coerceIn(0f, 1f),
-            (volumes[0] * channelFaders[0] * a).coerceIn(0f, 1f))
-        players[1]?.setVolume((volumes[1] * channelFaders[1] * b).coerceIn(0f, 1f),
-            (volumes[1] * channelFaders[1] * b).coerceIn(0f, 1f))
+        val gains = floatArrayOf(a, b)
+        for (deck in 0..1) {
+            val base = (volumes[deck] * channelFaders[deck] * gains[deck]).coerceIn(0f, 1f)
+            val instrumentalGain = if (stemReady[deck] && !instrumentalEnabled[deck]) 0f else base
+            val vocalGain = if (vocalEnabled[deck]) base else 0f
+            try { players[deck]?.setVolume(instrumentalGain, instrumentalGain) } catch (_: Exception) {}
+            try { vocalPlayers[deck]?.setVolume(vocalGain, vocalGain) } catch (_: Exception) {}
+        }
     }
 
     private fun setEqBand(deck: Int, logicalBand: Int, level: Int) {
@@ -1074,6 +1133,7 @@ class MainActivity : Activity() {
         autoMixRunnable?.let { handler.removeCallbacks(it) }
         autoMixActive = false
         players.forEach { it?.release() }
+        vocalPlayers.forEach { try { it?.release() } catch (_: Exception) {} }
         pendingPlayers.forEach { try { it?.release() } catch (_: Exception) {} }
         recordViews.forEach { it?.setPlaying(false) }
         equalizers.forEach { try { it?.release() } catch (_: Exception) {} }
