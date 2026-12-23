@@ -24,7 +24,7 @@ DJ Fusion Pro is an original Android two-deck DJ mixing app prototype. The curre
 
 This is not yet a finished professional DJ platform. The following are not implemented in this Android build:
 
-- Vocal/instrumental stem separation (the disabled controls are placeholders)
+- On-device AI stem separation (the disabled controls remain placeholders until the model runtime and audio pipeline are integrated and tested)
 - Direct in-app streaming or account integration with Spotify, Apple Music, TIDAL and other providers; service links open the provider externally
 - Audio recording/export
 - MIDI/HID DJ controller mapping and hardware compatibility
