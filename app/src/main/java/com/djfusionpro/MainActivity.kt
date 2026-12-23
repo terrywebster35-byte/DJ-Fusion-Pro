@@ -592,81 +592,18 @@ class MainActivity : Activity() {
             setBackgroundColor(FusionStyle.PANEL)
         }
         panel.addView(text("PERFORMANCE FX", 11f, FusionStyle.TEXT, true), full())
-        panel.addView(text("Use the deck FX controls for bass boost and reverb. More time-based effects will be added after the audio engine is upgraded.", 9f, FusionStyle.MUTED), margin(0, 4, 0, 0))
+        panel.addView(text("Deck effects", 9f, FusionStyle.MUTED), margin(0, 3, 0, 4))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(actionButton("DECK A FX", FusionStyle.CYAN) { toggleBass(0) },
-            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(7), dp(3), 0) })
-        actions.addView(actionButton("DECK B FX", FusionStyle.ORANGE) { toggleBass(1) },
-            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), dp(7), dp(2), 0) })
+        actions.addView(actionButton("A • BASS", FusionStyle.CYAN) { toggleBass(0); buildInterface() },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(3), dp(3), 0) })
+        actions.addView(actionButton("A • REVERB", FusionStyle.PANEL2) { toggleReverb(0); buildInterface() },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), dp(3), dp(3), 0) })
+        actions.addView(actionButton("B • BASS", FusionStyle.ORANGE) { toggleBass(1); buildInterface() },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), dp(3), dp(3), 0) })
+        actions.addView(actionButton("B • REVERB", FusionStyle.PANEL2) { toggleReverb(1); buildInterface() },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), dp(3), dp(2), 0) })
         panel.addView(actions, full())
-
-        panel.addView(text("VOCAL / INSTRUMENTAL SEPARATION", 11f, FusionStyle.TEXT, true), margin(0, 12, 0, 3))
-        panel.addView(text("AI processing runs on this device. First use downloads the separation model.", 9f, FusionStyle.MUTED), full())
-        val stemRows = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (deck in 0..1) {
-            val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
-            val name = if (deck == 0) "A" else "B"
-            val col = column()
-            col.addView(actionButton("SEPARATE " + name, accent) { separateDeck(deck) }, full())
-            col.addView(actionButton("TOGGLE VOCALS", FusionStyle.PANEL2) { vocalEnabled[deck] = !vocalEnabled[deck]; applyMix(); buildInterface() }, margin(0, 4, 0, 0))
-            col.addView(actionButton("TOGGLE INSTRUMENTAL", FusionStyle.PANEL2) { instrumentalEnabled[deck] = !instrumentalEnabled[deck]; applyMix(); buildInterface() }, margin(0, 4, 0, 0))
-            stemRows.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(5), dp(3), 0) })
-        }
-        panel.addView(stemRows, full())
-        stemStatus[0] = text("DECK A: ORIGINAL TRACK", 9f, FusionStyle.MUTED)
-        stemStatus[1] = text("DECK B: ORIGINAL TRACK", 9f, FusionStyle.MUTED)
-        panel.addView(stemStatus[0], margin(0, 5, 0, 0))
-        panel.addView(stemStatus[1], margin(0, 2, 0, 0))
         return panel
-    }
-
-
-    private fun separateDeck(deck: Int) {
-        val uri = loadedUris[deck]
-        if (uri == null) { stemStatus[deck]?.text = "LOAD A TRACK FIRST"; return }
-        stemStatus[deck]?.text = "STARTING AI SEPARATION..."
-        Thread {
-            try {
-                val result = StemSeparator.separate(this, uri) { percent, stage ->
-                    runOnUiThread { stemStatus[deck]?.text = "DECK " + (if (deck == 0) "A" else "B") + " • " + stage + " • " + percent + "%" }
-                }
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    val old = players[deck]
-                    val wasPlaying = try { old?.isPlaying == true } catch (_: Exception) { false }
-                    val position = try { old?.currentPosition ?: 0 } catch (_: Exception) { 0 }
-                    try { old?.release() } catch (_: Exception) {}
-                    try { vocalPlayers[deck]?.release() } catch (_: Exception) {}
-                    val instrumental = MediaPlayer()
-                    val vocals = MediaPlayer()
-                    players[deck] = instrumental
-                    vocalPlayers[deck] = vocals
-                    instrumental.setDataSource(result.instrumental.absolutePath)
-                    vocals.setDataSource(result.vocals.absolutePath)
-                    var prepared = 0
-                    fun onReady() {
-                        prepared++
-                        if (prepared == 2) {
-                            val target = position.coerceAtMost(instrumental.duration)
-                            instrumental.seekTo(target)
-                            vocals.seekTo(target.coerceAtMost(vocals.duration))
-                            if (wasPlaying) { instrumental.start(); vocals.start() }
-                            stemReady[deck] = true
-                            stemStatus[deck]?.text = "DECK " + (if (deck == 0) "A" else "B") + " • VOCALS + INSTRUMENTAL READY"
-                            applyMix()
-                        }
-                    }
-                    instrumental.setOnPreparedListener { onReady() }
-                    vocals.setOnPreparedListener { onReady() }
-                    instrumental.setOnErrorListener { _, _, _ -> stemStatus[deck]?.text = "INSTRUMENTAL PLAYBACK FAILED"; true }
-                    vocals.setOnErrorListener { _, _, _ -> stemStatus[deck]?.text = "VOCAL PLAYBACK FAILED"; true }
-                    instrumental.prepareAsync()
-                    vocals.prepareAsync()
-                }
-            } catch (e: Exception) {
-                runOnUiThread { stemStatus[deck]?.text = "SEPARATION FAILED: " + (e.message ?: "UNKNOWN ERROR") }
-            }
-        }.start()
     }
 
     private fun crossfaderPanel(): View {
