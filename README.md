@@ -2,40 +2,45 @@
 
 **One Platform. Every DJ.**
 
-DJ Fusion Pro is a cross-platform DJ software project. The first milestone is an Android two-deck audio-mixing prototype; the longer-term roadmap includes a professional Windows application, four decks, waveform and track analysis, effects, recording, and broad MIDI/HID controller support.
+DJ Fusion Pro is an original Android two-deck DJ mixing app prototype. The current build is focused on local audio playback and hands-on mixing controls.
 
-## Current status
+## Implemented in the Android build
 
-This repository starts with an Android prototype that provides:
-- Two independent audio decks
-- Android audio-file selection
-- Play and pause controls per deck
-- Independent deck volume controls
-- A crossfader-style blend control
-- A GitHub Actions workflow to build a debug APK
+- Two independent audio decks with Android file picker support
+- Per-deck play/pause, track position and seek controls
+- Animated spinning vinyl for each deck while its track is playing
+- Embedded album artwork displayed in the centre of each deck record; deck-specific fallback artwork when a file has no embedded picture
+- Audio-derived scrolling waveform with touch-to-seek
+- Approximate BPM and musical-key analysis
+- Pitch/tempo adjustment and key-lock mode
+- Master deck selection and estimated BPM sync
+- Cue, four hot-cue slots and loop in/out
+- Per-deck volume and channel faders
+- Equal-power crossfader and 10-second Automix
+- Multi-track playlist queue and automatic transitions
+- Three-band EQ controls, bass boost and reverb (availability depends on Android audio-effect support)
 
-This is an early prototype, not yet a professional DJ system. Beat matching, scratching, cue points, effects, recording, waveform analysis, and hardware-controller integration are planned milestones.
+## Important limitations
+
+This is not yet a finished professional DJ platform. The following are not implemented in this Android build:
+
+- Vocal/instrumental stem separation (the disabled controls are placeholders)
+- Direct in-app streaming or account integration with Spotify, Apple Music, TIDAL and other providers; service links open the provider externally
+- Audio recording/export
+- MIDI/HID DJ controller mapping and hardware compatibility
+- A dedicated low-latency mixing engine, beat-grid detection, reliable phase-locked sync, or high-quality time-stretching
+- Windows desktop application and four-deck mode
+
+BPM and key detection are estimates and should be checked by ear. Audio effects and playback behaviour can vary between Android devices. The APK is built by GitHub Actions; a successful build confirms compilation, not physical-device testing.
 
 ## Build
 
-Open this project in Android Studio, allow Gradle to sync, then run the `app` configuration on an Android device or emulator.
+The GitHub Actions workflow builds a debug APK on pushes to the main branch. The APK is uploaded as a workflow artifact.
 
-GitHub Actions builds a debug APK on pushes and pull requests. The APK is published as a workflow artifact when the build succeeds.
+## Project status
 
-## Roadmap
-
-1. Android two-deck playback prototype
-2. Transport controls, cueing, and track-position displays
-3. Accurate low-latency audio engine
-4. MIDI Learn and controller profiles
-5. Four decks, loops, hot cues, EQ, and effects
-6. Windows desktop application
-7. Track analysis, recording, and advanced features
-
-## Controller compatibility
-
-The goal is broad support for MIDI-capable DJ controllers through configurable mappings. Compatibility cannot be promised for every device: some controllers use proprietary HID protocols, vendor drivers, or device-specific integrations. Each model will need testing.
+The Android two-deck prototype is actively being developed. The implemented items above should not be confused with the future features listed under limitations.
 
 ## License
 
-No license has been selected yet. All rights are reserved unless a license is added to this repository.
+No license has been selected yet. All rights are reserved unless a license is added.
