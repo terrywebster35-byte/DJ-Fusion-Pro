@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private val equalizers = arrayOfNulls<Equalizer>(2)
     private val progressBars = arrayOfNulls<SeekBar>(2)
     private val waveforms = arrayOfNulls<WaveformView>(2)
+    private var overlayWaveform: OverlayWaveformView? = null
     private val recordViews = arrayOfNulls<RecordView>(2)
     private val pitchBars = arrayOfNulls<SeekBar>(2)
     private val hotCues = Array(2) { LongArray(4) { -1L } }
@@ -113,6 +114,7 @@ class MainActivity : Activity() {
                     if (!seeking[deck]) progressBars[deck]?.progress =
                         (position.toLong() * 1000L / duration).toInt()
                     waveforms[deck]?.refresh()
+                    overlayWaveform?.refresh()
                     recordViews[deck]?.setPlaying(player.isPlaying)
                     recordViews[deck]?.refresh()
                     if (loopEnabled[deck] && loopOuts[deck] > loopIns[deck] &&
@@ -177,6 +179,7 @@ class MainActivity : Activity() {
             { target -> try { players[0]?.seekTo(target.toInt()) } catch (_: Exception) {} },
             { players[1]?.currentPosition?.toLong() ?: 0L }, { try { players[1]?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L } },
             { target -> try { players[1]?.seekTo(target.toInt()) } catch (_: Exception) {} })
+        overlayWaveform = overlay
         waveforms[0] = overlay.deckA
         waveforms[1] = overlay.deckB
         waveRow.addView(overlay, LinearLayout.LayoutParams(-1, dp(92)).apply { topMargin = dp(3) })
@@ -857,7 +860,7 @@ class MainActivity : Activity() {
                         TrackAnalyzer.analyze(this, uri) { peaks ->
                             runOnUiThread {
                                 if (analysisTokens[deck] == token && players[deck] === it) {
-                                    waveforms[deck]?.setPeaks(peaks)
+                                    overlayWaveform?.setPeaks(deck, peaks)
                                 }
                             }
                         }
