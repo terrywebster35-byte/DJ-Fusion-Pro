@@ -618,14 +618,14 @@ class MainActivity : Activity() {
         panel.addView(text("3-BAND EQ", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(6), 0, 0)
         }, full())
-        val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         listOf("LOW", "MID", "HIGH").forEachIndexed { band, name ->
             val box = column().apply { gravity = Gravity.CENTER }
             box.addView(text(name, 8f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER })
             box.addView(SeekBar(this).apply {
                 max = 300
                 progress = 150
-                rotation = 0f
+                rotation = -90f
                 progressTintList = android.content.res.ColorStateList.valueOf(accent)
                 thumbTintList = android.content.res.ColorStateList.valueOf(accent)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -635,8 +635,8 @@ class MainActivity : Activity() {
                     override fun onStartTrackingTouch(bar: SeekBar?) {}
                     override fun onStopTrackingTouch(bar: SeekBar?) {}
                 })
-            }, LinearLayout.LayoutParams(-1, dp(28)))
-            eqRow.addView(box, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(dp(88), dp(28)).apply { gravity = Gravity.CENTER })
+            eqRow.addView(box, LinearLayout.LayoutParams(0, dp(112), 1f))
         }
         panel.addView(eqRow, full())
         return panel
@@ -741,14 +741,13 @@ class MainActivity : Activity() {
             strip.addView(text(if (deck == 0) "CHANNEL A" else "CHANNEL B", 8f, accent, true).apply { gravity = Gravity.CENTER }, full())
             val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
             listOf("BASS", "MID", "TREBLE").forEachIndexed { band, label ->
-                val control = column().apply { gravity = Gravity.CENTER; setPadding(dp(2), dp(2), dp(2), dp(2)) }
-                control.addView(text(label, 8f, accent, true).apply { gravity = Gravity.CENTER }, full())
-                control.addView(text("BOOST", 6f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER }, full())
-                control.addView(VerticalFaderView(this, accent, 50) { value ->
-                    // Bottom = cut/off, centre = flat, top = boost.
+                val control = column().apply { gravity = Gravity.CENTER }
+                control.addView(text(label, 7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, full())
+                control.addView(RotaryEqKnobView(this, accent, 50) { value ->
+                    // Left = fully cut, centre = flat/normal, right = boost.
                     setEqBand(deck, band, ((value - 50) * 30).coerceIn(-1500, 1500))
-                }, LinearLayout.LayoutParams(dp(34), dp(86)).apply { gravity = Gravity.CENTER; topMargin = dp(2); bottomMargin = dp(2) })
-                control.addView(text("OFF", 6f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER }, full())
+                }, LinearLayout.LayoutParams(dp(43), dp(43)).apply { gravity = Gravity.CENTER; topMargin = dp(3) })
+                control.addView(text("OFF   NORMAL   HIGH", 5f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER; maxLines = 1 }, full())
                 eqRow.addView(control, LinearLayout.LayoutParams(0, -2, 1f))
             }
             strip.addView(eqRow, full())
