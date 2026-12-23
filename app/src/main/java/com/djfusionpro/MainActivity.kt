@@ -365,35 +365,38 @@ class MainActivity : Activity() {
 
     private fun sideControlPanel(deck: Int): View {
         val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
+        val name = if (deck == 0) "A" else "B"
         val panel = column().apply {
             setPadding(dp(5), dp(8), dp(5), dp(8))
             setBackgroundColor(FusionStyle.PANEL)
         }
-        panel.addView(text(if (deck == 0) "EFFECTS" else "SAMPLES", 9f, FusionStyle.TEXT, true), full())
-        if (deck == 0) {
-            val fx = listOf("FILTER", "ECHO", "REVERB", "FLANGER", "PHASER", "BASS FX")
-            fx.forEach { label ->
-                panel.addView(actionButton(label, FusionStyle.PANEL2) {
-                    when (label) {
-                        "REVERB" -> toggleReverb(deck)
-                        "BASS FX" -> toggleBass(deck)
-                        else -> status[deck]?.text = "$label CONTROL SELECTED"
-                    }
-                }, margin(0, 4, 0, 0))
-            }
-            panel.addView(text("FX SELECT", 7f, FusionStyle.MUTED, true), margin(0, 8, 0, 2))
-            panel.addView(actionButton("FX 1", accent) { status[deck]?.text = "FX 1 SELECTED" }, full())
-            panel.addView(actionButton("FX 2", FusionStyle.PANEL2) { status[deck]?.text = "FX 2 SELECTED" }, margin(0, 3, 0, 0))
-        } else {
-            panel.addView(text("SAMPLE BANK", 7f, FusionStyle.MUTED, true), margin(0, 3, 0, 3))
-            for (i in 1..8) {
-                panel.addView(actionButton("SAMPLE $i", FusionStyle.PANEL2) {
-                    status[deck]?.text = "SAMPLE $i — LOAD AUDIO TO ASSIGN"
-                }, margin(0, 3, 0, 0))
-            }
-            panel.addView(text("SAMPLER PADS", 7f, FusionStyle.MUTED, true), margin(0, 8, 0, 2))
-            panel.addView(actionButton("PAD MODE", accent) { status[deck]?.text = "SAMPLER PAD MODE" }, full())
-        }
+        panel.addView(text("DECK $name TOOLS", 9f, accent, true), full())
+        panel.addView(text("LIVE AUDIO CONTROLS", 7f, FusionStyle.MUTED, true), margin(0, 3, 0, 4))
+        panel.addView(actionButton(if (bassOn[deck]) "BASS FX ON" else "BASS FX", FusionStyle.PANEL2) {
+            toggleBass(deck)
+            buildInterface()
+        }, margin(0, 3, 0, 0))
+        panel.addView(actionButton(if (reverbOn[deck]) "REVERB ON" else "REVERB", FusionStyle.PANEL2) {
+            toggleReverb(deck)
+            buildInterface()
+        }, margin(0, 3, 0, 0))
+        panel.addView(actionButton(if (keyLock[deck]) "KEY LOCK ON" else "KEY LOCK OFF", accent) {
+            keyLock[deck] = !keyLock[deck]
+            applyPitch(deck)
+            buildInterface()
+        }, margin(0, 3, 0, 0))
+        panel.addView(actionButton("SYNC DECK", FusionStyle.PANEL2) {
+            syncDeck(deck)
+        }, margin(0, 3, 0, 0))
+        panel.addView(actionButton(if (masterDeck == deck) "★ MASTER DECK" else "SET MASTER", FusionStyle.PANEL2) {
+            setMasterDeck(deck)
+            buildInterface()
+        }, margin(0, 3, 0, 0))
+        panel.addView(actionButton("RESET TEMPO", FusionStyle.PANEL2) {
+            pitchBars[deck]?.progress = 80
+            applyPitch(deck)
+        }, margin(0, 3, 0, 0))
+        panel.addView(text("These controls use the existing deck audio functions.", 7f, FusionStyle.MUTED), margin(0, 8, 0, 0))
         return panel
     }
 
