@@ -19,6 +19,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.ScrollView
@@ -122,6 +123,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val logo = ImageView(this).apply {
+            setImageResource(com.djfusionpro.R.drawable.ic_dj_fusion)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        }
+        header.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            setMargins(0, 0, dp(10), 0)
+        })
         val brand = column()
         brand.addView(text("DJ FUSION", 21f, FusionStyle.TEXT, true))
         brand.addView(text("PRO  •  PERFORMANCE MIXER", 9f, FusionStyle.CYAN, true))
