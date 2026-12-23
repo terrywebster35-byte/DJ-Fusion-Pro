@@ -42,9 +42,9 @@ object StemSeparator {
         }
         val raw=File(root,"input.f32"); val prepared=File(root,"prepared.f32")
         val out=File(root,"separated").apply { mkdirs() }
-        decodeToFloat(context,uri,raw) { p -> progress(p,"Preparing track") }
+        val inputRate = decodeToFloat(context,uri,raw) { p -> progress(p,"Preparing track") }
         NativeEngine.loadModel(model.absolutePath)
-        NativeEngine.prepareInput(raw.absolutePath,48000,2,prepared.absolutePath) { f,stage ->
+        NativeEngine.prepareInput(raw.absolutePath,inputRate,2,prepared.absolutePath) { f,stage ->
             !cancelled.get().also { if(it) progress((f*100).toInt(),stage) }
         }
         NativeEngine.separate(prepared.absolutePath,out.absolutePath,
@@ -60,7 +60,7 @@ object StemSeparator {
         return Result(vocals,instrumental)
     }
 
-    private fun decodeToFloat(context: Context, uri: Uri, target: File, progress:(Int)->Unit) {
+    private fun decodeToFloat(context: Context, uri: Uri, target: File, progress:(Int)->Unit): Int {
         val extractor=MediaExtractor(); var codec:MediaCodec?=null
         try {
             extractor.setDataSource(context,uri,null)
@@ -95,7 +95,7 @@ object StemSeparator {
                     } else if(oi==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { /* decoder output is PCM */ }
                 }
             }
-            check(rate==48000) { "This decoder produced $rate Hz; 48 kHz input required by the current stem pipeline" }
+            return rate
         } finally { try{codec?.stop()}catch(_:Exception){}; try{codec?.release()}catch(_:Exception){}; extractor.release() }
     }
 
