@@ -707,8 +707,9 @@ class MainActivity : Activity() {
                     }
                 } catch (_: Exception) { reverbEffects[deck] = null }
                 labels[deck]?.text = displayName(uri)
-                recordViews[deck]?.setArtwork(readEmbeddedArtwork(uri))
+                recordViews[deck]?.setArtwork(null)
                 recordViews[deck]?.setPlaying(autoStart)
+                waveforms[deck]?.setPeaks(FloatArray(0))
                 bpmValues[deck] = "ANALYSING"
                 keyValues[deck] = "ANALYSING"
                 updateTrackStatus(deck, 0, it.duration)
@@ -719,8 +720,10 @@ class MainActivity : Activity() {
                 val token = analysisTokens[deck]
                 Thread {
                     val result = try { TrackAnalyzer.analyze(this, uri) } catch (_: Exception) { TrackAnalysis(null, null) }
+                    val artwork = readEmbeddedArtwork(uri)
                     runOnUiThread {
                         if (analysisTokens[deck] == token && players[deck] === it) {
+                            recordViews[deck]?.setArtwork(artwork)
                             bpmValues[deck] = result.bpm?.let { value -> String.format(java.util.Locale.US, "%.1f", value) } ?: "N/A"
                             keyValues[deck] = result.musicalKey ?: "N/A"
                             waveforms[deck]?.setPeaks(result.waveform)
