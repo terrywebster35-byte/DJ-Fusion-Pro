@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private val labels = arrayOfNulls<TextView>(2)
     private val status = arrayOfNulls<TextView>(2)
     private val volumes = floatArrayOf(1f, 1f)
+    private val channelFaders = floatArrayOf(1f, 1f)
+    private val syncRatios = floatArrayOf(1f, 1f)
     private val cuePositions = longArrayOf(0L, 0L)
     private val loopIns = longArrayOf(-1L, -1L)
     private val loopOuts = longArrayOf(-1L, -1L)
@@ -273,6 +275,7 @@ class MainActivity : Activity() {
         }
         right.addView(actionButton("LOAD TRACK", accent) { selectAudio(deck) }, full())
         right.addView(actionButton("▶   PLAY / PAUSE", FusionStyle.PANEL2) { toggle(deck) }, margin(0, 6, 0, 0))
+        right.addView(actionButton("⟳  AUTO SYNC", accent) { syncDeck(deck) }, margin(0, 6, 0, 0))
         right.addView(text("DECK LEVEL", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(8), 0, 0)
         }, full())
@@ -443,125 +446,72 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        heading.addView(text("2-DECK MIXER", 12f, FusionStyle.TEXT, true),
+        heading.addView(text("2-CHANNEL PERFORMANCE MIXER", 12f, FusionStyle.TEXT, true),
             LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(pill("2 DECKS ACTIVE", FusionStyle.CYAN))
+        heading.addView(pill("A  /  MASTER  /  B", FusionStyle.CYAN))
         panel.addView(heading, full())
 
-        val strips = LinearLayout(this).apply {
+        val channels = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(4))
+            setPadding(0, dp(10), 0, dp(6))
         }
-        for (channel in 0..1) {
-            val active = channel < 2
-            val accent = if (channel % 2 == 0) FusionStyle.CYAN else FusionStyle.ORANGE
+        for (deck in 0..1) {
+            val accent = if (deck == 0) FusionStyle.CYAN else FusionStyle.ORANGE
             val strip = column().apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(3), dp(7), dp(3), dp(7))
-                setBackgroundColor(if (active) FusionStyle.PANEL else FusionStyle.BG)
-                alpha = if (active) 1f else 0.48f
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                setBackgroundColor(FusionStyle.PANEL)
             }
-            strip.addView(text("CH ${channel + 1}", 10f, accent, true).apply {
+            strip.addView(text(if (deck == 0) "CHANNEL A" else "CHANNEL B", 10f, accent, true).apply {
                 gravity = Gravity.CENTER
             }, full())
-            strip.addView(text(if (active) (if (channel == 0) "DECK A" else "DECK B") else "EXPANSION",
-                7f, FusionStyle.MUTED, true).apply { gravity = Gravity.CENTER }, margin(0, 3, 0, 2))
-            listOf("GAIN", "HI", "MID", "LOW").forEach { label ->
-                strip.addView(text(label, 8f, FusionStyle.MUTED, true).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(5), 0, 0)
-                }, full())
-                if (label == "GAIN" && active) {
-                    strip.addView(SeekBar(this).apply {
-                        max = 100
-                        progress = 100
-                        progressTintList = android.content.res.ColorStateList.valueOf(accent)
-                        thumbTintList = android.content.res.ColorStateList.valueOf(accent)
-                        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                            override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                                volumes[channel] = value / 100f
-                                applyMix()
-                            }
-                            override fun onStartTrackingTouch(bar: SeekBar?) {}
-                            override fun onStopTrackingTouch(bar: SeekBar?) {}
-                        })
-                    }, LinearLayout.LayoutParams(-1, dp(24)))
-                } else {
-                    strip.addView(text("—", 10f, FusionStyle.MUTED).apply { gravity = Gravity.CENTER }, full())
-                }
-            }
-            strips.addView(strip, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                setMargins(dp(2), 0, dp(2), 0)
+            strip.addView(text("VOLUME", 8f, FusionStyle.MUTED, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(4), 0, 0)
+            }, full())
+            strip.addView(VerticalFaderView(this, accent, (channelFaders[deck] * 100).toInt()) { value ->
+                channelFaders[deck] = value / 100f
+                applyMix()
+            }, LinearLayout.LayoutParams(dp(54), dp(142)).apply {
+                gravity = Gravity.CENTER
+                topMargin = dp(4)
+            })
+            strip.addView(text(if (deck == 0) "DECK A" else "DECK B", 8f, accent, true).apply {
+                gravity = Gravity.CENTER
+            }, margin(0, 4, 0, 0))
+            channels.addView(strip, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                setMargins(dp(3), 0, dp(3), 0)
             })
         }
-        panel.addView(strips, full())
+        panel.addView(channels, full())
 
         val cross = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(2))
         }
         cross.addView(text("A", 11f, FusionStyle.CYAN, true))
         cross.addView(SeekBar(this).apply {
             max = 100
-            progress = 50
+            progress = (crossfade * 100).toInt()
             progressTintList = android.content.res.ColorStateList.valueOf(FusionStyle.CYAN)
             thumbTintList = android.content.res.ColorStateList.valueOf(FusionStyle.TEXT)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    crossfade = value / 100f
-                    applyMix()
+                    if (fromUser) { crossfade = value / 100f; applyMix() }
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
-        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
         cross.addView(text("B", 11f, FusionStyle.ORANGE, true))
-        panel.addView(cross, margin(0, 7, 0, 0))
-        panel.addView(text("MASTER CROSSFADER", 8f, FusionStyle.MUTED, true).apply {
+        panel.addView(cross, full())
+        panel.addView(text("CROSSFADER", 8f, FusionStyle.MUTED, true).apply {
             gravity = Gravity.CENTER
         }, full())
-        panel.addView(actionButton("▶  AUTOMIX", FusionStyle.CYAN) {
-            startAutoMix()
-        }, margin(0, 10, 0, 0))
-        panel.addView(text("Independent deck gain • smooth crossfader • per-deck EQ and effects",
-            8f, FusionStyle.MUTED).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(7), 0, 0)
-        }, full())
-        return panel
-    }
-
-    private fun featureModules(): View {
-        val panel = column().apply {
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-            setBackgroundColor(FusionStyle.PANEL)
-        }
-        panel.addView(text("PERFORMANCE MODULES", 11f, FusionStyle.TEXT, true), full())
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        listOf("FX", "SAMPLER", "STEMS", "VIDEO").forEachIndexed { index, title ->
-            val accent = when (index) {
-                0 -> 0xFFCB78FF.toInt()
-                1 -> FusionStyle.CYAN
-                2 -> FusionStyle.ORANGE
-                else -> 0xFF8EA8FF.toInt()
-            }
-            row.addView(column().apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(3), dp(10), dp(3), dp(8))
-                setBackgroundColor(FusionStyle.PANEL2)
-                addView(text(title, 9f, accent, true).apply { gravity = Gravity.CENTER })
-                addView(text("COMING NEXT", 7f, FusionStyle.MUTED).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(4), 0, 0)
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                setMargins(dp(2), dp(7), dp(2), 0)
-            })
-        }
-        panel.addView(row, full())
+        panel.addView(actionButton("⟳  AUTO MIX", FusionStyle.CYAN) { startAutoMix() },
+            margin(0, 9, 0, 0))
         return panel
     }
 
@@ -784,7 +734,7 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
-    private fun toggleBass(deck: Int) {
+    private fun syncDeck(deck: Int) {\n        val other = 1 - deck\n        val source = players[other]\n        val target = players[deck]\n        if (source == null || target == null) { status[deck]?.text = "LOAD BOTH DECKS TO SYNC"; return }\n        val sourceBpm = bpmValues[other].toFloatOrNull()\n        val targetBpm = bpmValues[deck].toFloatOrNull()\n        if (sourceBpm == null || targetBpm == null || sourceBpm <= 0f || targetBpm <= 0f) {\n            status[deck]?.text = "WAIT FOR BPM ANALYSIS"; return\n        }\n        syncRatios[deck] = (sourceBpm / targetBpm).coerceIn(0.5f, 2f)\n        applyPitch(deck)\n        try {\n            val beatMs = 60000f / sourceBpm\n            val sourceBeat = source.currentPosition / beatMs\n            val targetBeat = target.currentPosition / beatMs\n            val alignedBeat = kotlin.math.ceil(targetBeat.toDouble()).toFloat()\n            val offset = ((alignedBeat - targetBeat) * beatMs).toInt().coerceAtLeast(0)\n            target.seekTo((target.currentPosition + offset).coerceAtMost(target.duration))\n            status[deck]?.text = String.format(java.util.Locale.US, "SYNCED • %.1f BPM", sourceBpm)\n        } catch (_: Exception) { status[deck]?.text = "SYNC FAILED" }\n    }\n\n    private fun toggleBass(deck: Int) {
         bassOn[deck] = !bassOn[deck]
         try { bassEffects[deck]?.enabled = bassOn[deck] } catch (_: Exception) {}
         status[deck]?.text = if (bassOn[deck]) "BASS BOOST ON" else "BASS BOOST OFF"
@@ -942,6 +892,51 @@ class MainActivity : Activity() {
         reverbEffects.forEach { try { it?.release() } catch (_: Exception) {} }
         super.onDestroy()
     }
+}
+
+private class VerticalFaderView(
+    context: android.content.Context,
+    private val accent: Int,
+    initial: Int,
+    private val onValue: (Int) -> Unit
+) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var value = initial.coerceIn(0, 100)
+    private fun update(y: Float) {
+        value = ((1f - (y / height.coerceAtLeast(1))) * 100f).toInt().coerceIn(0, 100)
+        onValue(value)
+        invalidate()
+    }
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        when (event.action) {
+            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                update(event.y)
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP -> { performClick(); return true }
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val top = dp(9).toFloat()
+        val bottom = height - dp(9).toFloat()
+        paint.color = 0xFF080B12.toInt()
+        canvas.drawRoundRect(RectF(cx - dp(4), top, cx + dp(4), bottom), dp(4).toFloat(), dp(4).toFloat(), paint)
+        val y = bottom - (bottom - top) * value / 100f
+        paint.color = accent
+        canvas.drawRoundRect(RectF(cx - dp(2), y, cx + dp(2), bottom), dp(2).toFloat(), dp(2).toFloat(), paint)
+        paint.color = 0xFFEAF2FF.toInt()
+        canvas.drawRoundRect(RectF(dp(5).toFloat(), y - dp(6), width - dp(5).toFloat(), y + dp(6)), dp(3).toFloat(), dp(3).toFloat(), paint)
+        paint.color = 0xFF8998AD.toInt()
+        paint.textSize = dp(8).toFloat()
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText("$value", cx, height - dp(1).toFloat(), paint)
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
 
 private class JogWheelView(
