@@ -69,7 +69,7 @@ class MainActivity : Activity() {
     private var overlayWaveform: OverlayWaveformView? = null
     private val recordViews = arrayOfNulls<RecordView>(2)
     private val pitchBars = arrayOfNulls<SeekBar>(2)
-    private val hotCues = Array(2) { LongArray(4) { -1L } }
+    private val hotCues = Array(2) { LongArray(8) { -1L } }
     private val keyLock = booleanArrayOf(true, true)
     private val bassEffects = arrayOfNulls<BassBoost>(2)
     private val reverbEffects = arrayOfNulls<PresetReverb>(2)
@@ -328,23 +328,26 @@ class MainActivity : Activity() {
         panel.addView(text("PERFORMANCE PADS • HOT CUES", 8f, FusionStyle.MUTED, true).apply {
             setPadding(dp(2), dp(6), 0, dp(2))
         }, full())
-        val pads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (cue in 0..3) {
-            pads.addView(actionButton("CUE ${cue + 1}", if (hotCues[deck][cue] >= 0L) accent else FusionStyle.PANEL2) {
-                val player = players[deck]
-                if (player == null) status[deck]?.text = "LOAD A TRACK FIRST"
-                else if (hotCues[deck][cue] < 0L) {
-                    hotCues[deck][cue] = player.currentPosition.toLong()
-                    status[deck]?.text = "CUE ${cue + 1} STORED"
-                } else {
-                    player.seekTo(hotCues[deck][cue].toInt())
-                    status[deck]?.text = "JUMPED TO CUE ${cue + 1}"
-                }
-            }, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
-            })
+        for (rowIndex in 0..1) {
+            val pads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (columnIndex in 0..3) {
+                val cue = rowIndex * 4 + columnIndex
+                pads.addView(actionButton("${cue + 1}", if (hotCues[deck][cue] >= 0L) accent else FusionStyle.PANEL2) {
+                    val player = players[deck]
+                    if (player == null) status[deck]?.text = "LOAD A TRACK FIRST"
+                    else if (hotCues[deck][cue] < 0L) {
+                        hotCues[deck][cue] = player.currentPosition.toLong()
+                        status[deck]?.text = "HOT CUE ${cue + 1} STORED"
+                    } else {
+                        player.seekTo(hotCues[deck][cue].toInt())
+                        status[deck]?.text = "JUMPED TO CUE ${cue + 1}"
+                    }
+                }, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                })
+            }
+            panel.addView(pads, full())
         }
-        panel.addView(pads, full())
 
         val fxRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         lateinit var bassButton: Button
@@ -578,25 +581,28 @@ class MainActivity : Activity() {
         panel.addView(text("HOT CUES  •  TAP TO SET / JUMP", 9f, FusionStyle.MUTED, true).apply {
             setPadding(0, dp(9), 0, dp(3))
         }, full())
-        val cueRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (cue in 0..3) {
-            val pad = actionButton("CUE ${cue + 1}", FusionStyle.PANEL2) {
-                val player = players[deck]
-                if (player == null) {
-                    status[deck]?.text = "LOAD A TRACK FIRST"
-                } else if (hotCues[deck][cue] < 0L) {
-                    hotCues[deck][cue] = player.currentPosition.toLong()
-                    status[deck]?.text = "CUE ${cue + 1} STORED"
-                } else {
-                    player.seekTo(hotCues[deck][cue].toInt())
-                    status[deck]?.text = "JUMPED TO CUE ${cue + 1}"
+        for (rowIndex in 0..1) {
+            val cueRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (columnIndex in 0..3) {
+                val cue = rowIndex * 4 + columnIndex
+                val pad = actionButton("${cue + 1}", FusionStyle.PANEL2) {
+                    val player = players[deck]
+                    if (player == null) {
+                        status[deck]?.text = "LOAD A TRACK FIRST"
+                    } else if (hotCues[deck][cue] < 0L) {
+                        hotCues[deck][cue] = player.currentPosition.toLong()
+                        status[deck]?.text = "HOT CUE ${cue + 1} STORED"
+                    } else {
+                        player.seekTo(hotCues[deck][cue].toInt())
+                        status[deck]?.text = "JUMPED TO CUE ${cue + 1}"
+                    }
                 }
+                cueRow.addView(pad, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                })
             }
-            cueRow.addView(pad, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
-            })
+            panel.addView(cueRow, full())
         }
-        panel.addView(cueRow, full())
 
         // Instant beat-loop performance pads: each press creates a loop from
         // the current playhead using the analysed BPM (120 BPM fallback).
