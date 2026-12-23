@@ -1183,7 +1183,10 @@ private class RecordView(
     }
 
     fun setPlaying(value: Boolean) {
-        playing = value
+        if (playing != value) {
+            playing = value
+            invalidate()
+        }
     }
 
     fun refresh() {
