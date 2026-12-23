@@ -346,19 +346,25 @@ class MainActivity : Activity() {
         panel.addView(pads, full())
 
         val fxRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fxRow.addView(actionButton(if (bassOn[deck]) "BASS FX ON" else "BASS FX", FusionStyle.PANEL2) {
+        lateinit var bassButton: Button
+        bassButton = actionButton(if (bassOn[deck]) "BASS FX ON" else "BASS FX", FusionStyle.PANEL2) {
             toggleBass(deck)
-            (it as Button).text = if (bassOn[deck]) "BASS FX ON" else "BASS FX"
-        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
-        fxRow.addView(actionButton(if (reverbOn[deck]) "REVERB ON" else "REVERB", FusionStyle.PANEL2) {
+            bassButton.text = if (bassOn[deck]) "BASS FX ON" else "BASS FX"
+        }
+        fxRow.addView(bassButton, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
+        lateinit var reverbButton: Button
+        reverbButton = actionButton(if (reverbOn[deck]) "REVERB ON" else "REVERB", FusionStyle.PANEL2) {
             toggleReverb(deck)
-            (it as Button).text = if (reverbOn[deck]) "REVERB ON" else "REVERB"
-        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
-        fxRow.addView(actionButton(if (keyLock[deck]) "KEY LOCK" else "KEY UNLOCK", accent) {
+            reverbButton.text = if (reverbOn[deck]) "REVERB ON" else "REVERB"
+        }
+        fxRow.addView(reverbButton, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
+        lateinit var keyButton: Button
+        keyButton = actionButton(if (keyLock[deck]) "KEY LOCK" else "KEY UNLOCK", accent) {
             keyLock[deck] = !keyLock[deck]
             applyPitch(deck)
-            (it as Button).text = if (keyLock[deck]) "KEY LOCK" else "KEY UNLOCK"
-        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
+            keyButton.text = if (keyLock[deck]) "KEY LOCK" else "KEY UNLOCK"
+        }
+        fxRow.addView(keyButton, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(3), dp(2), 0) })
         panel.addView(fxRow, full())
         return panel
     }
