@@ -10,13 +10,15 @@ import kotlin.math.*
 data class TrackAnalysis(val bpm: Double?, val musicalKey: String?, val waveform: FloatArray = FloatArray(0), val beatOffsetMs: Long = 0L)
 
 object TrackAnalyzer {
-    fun analyze(context: Context, uri: Uri): TrackAnalysis {
+    fun analyze(context: Context, uri: Uri, onWaveform: (FloatArray) -> Unit = {}): TrackAnalysis {
         val samples = decode(context, uri)
-        if (samples.size < 11025 * 8) return TrackAnalysis(null, null, buildWaveform(samples), 0L)
+        val waveform = buildWaveform(samples)
+        onWaveform(waveform)
+        if (samples.size < 11025 * 8) return TrackAnalysis(null, null, waveform, 0L)
         val analysisSamples = if (samples.size > 11025 * 60) samples.copyOfRange(0, 11025 * 60) else samples
         val bpm = detectBpm(analysisSamples)
         val phase = bpm?.let { detectBeatOffset(analysisSamples, it) } ?: 0L
-        return TrackAnalysis(bpm, detectKey(analysisSamples), buildWaveform(samples), phase)
+        return TrackAnalysis(bpm, detectKey(analysisSamples), waveform, phase)
     }
 
     private fun decode(context: Context, uri: Uri): FloatArray {
@@ -48,7 +50,7 @@ object TrackAnalyzer {
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
             var outputRate = sourceRate
             var totalFrames = 0
-            val maxFrames = sourceRate * 60 * 20
+            val maxFrames = sourceRate * 60 * 3
             while (!outputDone && totalFrames < maxFrames) {
                 if (!inputDone) {
                     val index = codec.dequeueInputBuffer(10000)
