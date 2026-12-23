@@ -530,30 +530,30 @@ class MainActivity : Activity() {
         panel.addView(controls, margin(0, 2, 0, 0))
 
         val primaryTransport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val loadButton = roundTransportButton("LOAD TRACK", FusionStyle.CYAN) { selectAudio(deck) }
+        val loadButton = roundTransportButton("LOAD TRACK", FusionStyle.PANEL2) { selectAudio(deck) }
         primaryTransport.addView(loadButton,
             LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), dp(6), dp(3), 0) })
-        val playButton = roundTransportButton("▶  PLAY / PAUSE", if (deck == 0) 0xFF477D5A.toInt() else 0xFF4C7894.toInt()) { toggle(deck) }
+        val playButton = roundTransportButton("▶  PLAY / PAUSE", accent) { toggle(deck) }
         primaryTransport.addView(playButton,
             LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(6), dp(2), 0) })
         panel.addView(primaryTransport, full())
 
         val syncTransport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        syncTransport.addView(roundTransportButton("SYNC", if (deck == 0) 0xFF9B8050.toInt() else 0xFF78658F.toInt()) { syncDeck(deck) },
+        syncTransport.addView(roundTransportButton("SYNC", FusionStyle.PANEL2) { syncDeck(deck) },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(2), dp(4), dp(3), 0) })
         syncTransport.addView(roundTransportButton(if (masterDeck == deck) "★ MASTER" else "SET MASTER", FusionStyle.PANEL2) { setMasterDeck(deck); buildInterface() },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(3), dp(4), dp(2), 0) })
         panel.addView(syncTransport, full())
 
         val transport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        transport.addView(actionButton("SET CUE", FusionStyle.PANEL2) {
+        transport.addView(actionButton("SET CUE", accent) {
             cuePositions[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
             status[deck]?.text = "CUE SET  ${timeText(cuePositions[deck].toInt())}"
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(8), dp(2), 0) })
-        transport.addView(actionButton("JUMP CUE", FusionStyle.PANEL2) {
+        transport.addView(actionButton("JUMP CUE", accent) {
             players[deck]?.seekTo(cuePositions[deck].toInt())
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(8), dp(2), 0) })
-        transport.addView(actionButton(if (loopEnabled[deck]) "LOOP ON" else "LOOP", accent) {
+        transport.addView(actionButton(if (loopEnabled[deck]) "LOOP ON" else "LOOP", FusionStyle.PANEL2) {
             loopEnabled[deck] = !loopEnabled[deck]
             if (loopEnabled[deck] && (loopIns[deck] < 0 || loopOuts[deck] <= loopIns[deck])) {
                 loopIns[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
@@ -582,7 +582,7 @@ class MainActivity : Activity() {
             val cueRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (columnIndex in 0..3) {
                 val cue = rowIndex * 4 + columnIndex
-                val pad = actionButton("${cue + 1}", FusionStyle.PANEL2) {
+                val pad = actionButton("${cue + 1}", accent) {
                     val player = players[deck]
                     if (player == null) {
                         status[deck]?.text = "LOAD A TRACK FIRST"
@@ -608,7 +608,7 @@ class MainActivity : Activity() {
         }, full())
         val loopPads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(1, 2, 4, 8).forEach { beats ->
-            loopPads.addView(roundTransportButton("${beats} BEAT", if (deck == 0) 0xFF426F76.toInt() else 0xFF805D43.toInt()) {
+            loopPads.addView(roundTransportButton("${beats} BEAT", accent) {
                 val player = players[deck]
                 if (player == null) {
                     status[deck]?.text = "LOAD A TRACK FIRST"
@@ -631,20 +631,20 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, dp(2))
         }, full())
         val fxPads = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fxPads.addView(roundTransportButton("BASS FX", 0xFF765D7D.toInt()) {
+        fxPads.addView(roundTransportButton("BASS FX", FusionStyle.PANEL2) {
             toggleBass(deck)
             status[deck]?.text = if (bassOn[deck]) "BASS FX ON" else "BASS FX OFF"
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-        fxPads.addView(roundTransportButton("REVERB", 0xFF526F88.toInt()) {
+        fxPads.addView(roundTransportButton("REVERB", FusionStyle.PANEL2) {
             toggleReverb(deck)
             status[deck]?.text = if (reverbOn[deck]) "REVERB ON" else "REVERB OFF"
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-        fxPads.addView(roundTransportButton("KEY LOCK", 0xFF526D59.toInt()) {
+        fxPads.addView(roundTransportButton("KEY LOCK", FusionStyle.PANEL2) {
             keyLock[deck] = !keyLock[deck]
             applyPitch(deck)
             status[deck]?.text = if (keyLock[deck]) "KEY LOCK ON" else "KEY LOCK OFF"
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-        fxPads.addView(roundTransportButton("RESET", 0xFF626970.toInt()) {
+        fxPads.addView(roundTransportButton("RESET", FusionStyle.PANEL2) {
             pitchBars[deck]?.progress = 80
             applyPitch(deck)
         }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
@@ -652,7 +652,7 @@ class MainActivity : Activity() {
 
         val deckTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         lateinit var keyButton: Button
-        keyButton = actionButton("KEY LOCK: ON", accent) {
+        keyButton = actionButton("KEY LOCK: ON", FusionStyle.PANEL2) {
             keyLock[deck] = !keyLock[deck]
             keyButton.text = if (keyLock[deck]) "KEY LOCK: ON" else "KEY LOCK: OFF"
             status[deck]?.text = keyButton.text.toString()
