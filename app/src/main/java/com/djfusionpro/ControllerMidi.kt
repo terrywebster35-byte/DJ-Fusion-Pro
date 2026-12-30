@@ -46,9 +46,11 @@ class ControllerMidi(context: Context, private val listener: Listener) : Closeab
         val outputPorts = info.ports.filter { it.type == MidiDeviceInfo.PortInfo.TYPE_OUTPUT }
         if (outputPorts.isEmpty() || opened.containsKey(info.id)) return
         val props = info.properties
-        val name = props.getString(MidiDeviceInfo.PROPERTY_NAME)
-            ?: props.getString(MidiDeviceInfo.PROPERTY_PRODUCT)
-            ?: "MIDI controller"
+        val product = props.getString(MidiDeviceInfo.PROPERTY_PRODUCT)
+        val manufacturer = props.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER)
+        val rawName = props.getString(MidiDeviceInfo.PROPERTY_NAME) ?: product ?: "MIDI controller"
+        val name = listOfNotNull(manufacturer, product ?: rawName)
+            .distinct().joinToString(" ").ifBlank { rawName }
         names[info.id] = name
         manager?.openDevice(info, { device ->
             if (device == null) return@openDevice
