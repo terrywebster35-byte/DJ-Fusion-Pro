@@ -27,7 +27,7 @@ This is not yet a finished professional DJ platform. The following are not imple
 - On-device AI stem separation (the disabled controls remain placeholders until the model runtime and audio pipeline are integrated and tested)
 - Direct in-app streaming or account integration with Spotify, Apple Music, TIDAL and other providers; service links open the provider externally
 - Audio recording/export
-- MIDI/HID DJ controller mapping and hardware compatibility
+- Advanced jog-wheel relative/absolute mapping, MIDI 2.0 and HID controller support and hardware compatibility
 - A dedicated low-latency mixing engine, beat-grid detection, reliable phase-locked sync, or high-quality time-stretching
 - Windows desktop application and four-deck mode
 
@@ -44,3 +44,10 @@ The Android two-deck prototype is actively being developed. The implemented item
 ## License
 
 No license has been selected yet. All rights are reserved unless a license is added.
+
+
+### Pioneer DDJ-200 automatic controller profile
+
+The controller layer now detects a connected device whose reported product/name contains `DDJ-200` and activates the built-in Pioneer DDJ-200 mapping. The profile uses the published MIDI channel layout for the two decks, mixer and performance pads. It maps play/pause, cue, sync, tempo, channel faders, EQ, crossfader, jog movement and performance pads. Unknown controllers continue to use the generic MIDI Learn mappings.
+
+The DDJ-200 profile is based on the official [DDJ-200 MIDI message list](https://downloads.support.alphatheta.com/software_info/dj-controllers/DDJ-200/DDJ-200_MIDI_Message_List_E2.pdf). Hardware testing is still required to fine-tune jog sensitivity and verify the Bluetooth/USB connection path on the target Android device.
