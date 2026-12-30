@@ -700,7 +700,19 @@ class MainActivity : Activity() {
         controllerStatus = text("SCANNING FOR MIDI CONTROLLERS…", 10f, FusionStyle.MUTED, true)
         panel.addView(controllerStatus, full())
         panel.addView(text("Tap LEARN, then move or press a control on your controller.", 9f, FusionStyle.MUTED), full())
-        val rows = listOf("PLAY_A" to "DECK A PLAY", "PLAY_B" to "DECK B PLAY", "CUE_A" to "DECK A CUE", "CUE_B" to "DECK B CUE", "CROSSFADER" to "CROSSFADER")
+        val rows = listOf(
+            "PLAY_A" to "DECK A PLAY / PAUSE", "PLAY_B" to "DECK B PLAY / PAUSE",
+            "CUE_A" to "DECK A CUE", "CUE_B" to "DECK B CUE",
+            "SET_CUE_A" to "DECK A SET CUE", "SET_CUE_B" to "DECK B SET CUE",
+            "SYNC_A" to "DECK A SYNC", "SYNC_B" to "DECK B SYNC",
+            "LOOP_A" to "DECK A LOOP", "LOOP_B" to "DECK B LOOP",
+            "PITCH_A" to "DECK A PITCH", "PITCH_B" to "DECK B PITCH",
+            "VOLUME_A" to "DECK A LEVEL", "VOLUME_B" to "DECK B LEVEL",
+            "CHANNEL_A" to "DECK A CHANNEL FADER", "CHANNEL_B" to "DECK B CHANNEL FADER",
+            "EQ_LOW_A" to "DECK A LOW EQ", "EQ_MID_A" to "DECK A MID EQ", "EQ_HIGH_A" to "DECK A HIGH EQ",
+            "EQ_LOW_B" to "DECK B LOW EQ", "EQ_MID_B" to "DECK B MID EQ", "EQ_HIGH_B" to "DECK B HIGH EQ",
+            "CROSSFADER" to "CROSSFADER", "MASTER" to "MASTER LEVEL"
+        )
         rows.forEach { (key, label) ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             val saved = midiMappings.getString(key, null)
@@ -708,6 +720,7 @@ class MainActivity : Activity() {
             row.addView(actionButton(if (midiLearnTarget == key) "WAITING…" else "LEARN", FusionStyle.PANEL2) { midiLearnTarget = key; controllerStatus?.text = "MIDI LEARN: " + label + " — MOVE OR PRESS A CONTROL"; buildInterface() }, LinearLayout.LayoutParams(dp(92), dp(36)))
             panel.addView(row, margin(0, 4, 0, 0))
         }
+        panel.addView(text("Buttons learn MIDI notes; knobs and faders learn MIDI CC. Jog wheels can be mapped as relative CC controls in a later controller profile.", 8f, FusionStyle.MUTED), margin(0, 7, 0, 0))
         panel.addView(actionButton("CLEAR ALL MAPPINGS", FusionStyle.PANEL2) { midiMappings.edit().clear().apply(); midiLearnTarget = null; buildInterface() }, margin(0, 7, 0, 0))
         return panel
     }
@@ -716,18 +729,54 @@ class MainActivity : Activity() {
         val command = statusByte and 0xF0
         val key = command.toString() + ":" + (data1 and 0x7F)
         val target = midiLearnTarget
-        if (target != null) { midiMappings.edit().putString(target, key).apply(); midiLearnTarget = null; controllerStatus?.text = "MIDI LEARN SAVED: " + target; buildInterface(); return }
+        if (target != null) {
+            midiMappings.edit().putString(target, key).apply()
+            midiLearnTarget = null
+            controllerStatus?.text = "MIDI LEARN SAVED: " + target
+            buildInterface()
+            return
+        }
         val noteOn = command == 0x90 && data2 > 0
-        for (targetKey in listOf("PLAY_A", "PLAY_B", "CUE_A", "CUE_B", "CROSSFADER")) {
-            if (midiMappings.getString(targetKey, null) != key) continue
-            when (targetKey) {
-                "PLAY_A" -> if (noteOn) toggle(0)
-                "PLAY_B" -> if (noteOn) toggle(1)
-                "CUE_A" -> if (noteOn) players[0]?.seekTo(cuePositions[0].toInt())
-                "CUE_B" -> if (noteOn) players[1]?.seekTo(cuePositions[1].toInt())
-                "CROSSFADER" -> if (command == 0xB0) { crossfade = (data2 / 127f).coerceIn(0f, 1f); applyMix() }
+        val isCc = command == 0xB0
+        val value = (data2.coerceIn(0, 127) / 127f)
+        fun mapped(name: String) = midiMappings.getString(name, null) == key
+        if (noteOn) {
+            if (mapped("PLAY_A")) toggle(0)
+            if (mapped("PLAY_B")) toggle(1)
+            if (mapped("CUE_A")) players[0]?.seekTo(cuePositions[0].toInt())
+            if (mapped("CUE_B")) players[1]?.seekTo(cuePositions[1].toInt())
+            if (mapped("SET_CUE_A")) cuePositions[0] = players[0]?.currentPosition?.toLong() ?: 0L
+            if (mapped("SET_CUE_B")) cuePositions[1] = players[1]?.currentPosition?.toLong() ?: 0L
+            if (mapped("SYNC_A")) syncDeck(0)
+            if (mapped("SYNC_B")) syncDeck(1)
+            if (mapped("LOOP_A")) toggleMidiLoop(0)
+            if (mapped("LOOP_B")) toggleMidiLoop(1)
+        }
+        if (isCc) {
+            if (mapped("CROSSFADER")) { crossfade = value; applyMix() }
+            if (mapped("MASTER")) { masterGain = value; applyMix() }
+            if (mapped("PITCH_A")) { pitchBars[0]?.progress = (value * 160f).roundToInt(); applyPitch(0) }
+            if (mapped("PITCH_B")) { pitchBars[1]?.progress = (value * 160f).roundToInt(); applyPitch(1) }
+            if (mapped("VOLUME_A")) { volumes[0] = value; applyMix() }
+            if (mapped("VOLUME_B")) { volumes[1] = value; applyMix() }
+            if (mapped("CHANNEL_A")) { channelFaders[0] = value; applyMix() }
+            if (mapped("CHANNEL_B")) { channelFaders[1] = value; applyMix() }
+            for (deck in 0..1) {
+                val suffix = if (deck == 0) "A" else "B"
+                listOf("LOW", "MID", "HIGH").forEachIndexed { band, name ->
+                    if (mapped("EQ_" + name + "_" + suffix)) setEqBand(deck, band, ((value - 0.5f) * 3000f).roundToInt())
+                }
             }
         }
+    }
+
+    private fun toggleMidiLoop(deck: Int) {
+        loopEnabled[deck] = !loopEnabled[deck]
+        if (loopEnabled[deck] && (loopIns[deck] < 0L || loopOuts[deck] <= loopIns[deck])) {
+            loopIns[deck] = players[deck]?.currentPosition?.toLong() ?: 0L
+            loopOuts[deck] = loopIns[deck] + 4000L
+        }
+        status[deck]?.text = if (loopEnabled[deck]) "LOOP ACTIVE" else "LOOP OFF"
     }
     private fun featureModules(): View {
         val panel = column().apply {
