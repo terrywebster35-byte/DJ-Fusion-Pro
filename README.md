@@ -27,7 +27,7 @@ This is not yet a finished professional DJ platform. The following are not imple
 - On-device AI stem separation (the disabled controls remain placeholders until the model runtime and audio pipeline are integrated and tested)
 - Direct in-app streaming or account integration with Spotify, Apple Music, TIDAL and other providers; service links open the provider externally
 - Audio recording/export
-- MIDI/HID DJ controller mapping and hardware compatibility
+- Advanced jog-wheel relative/absolute mapping, MIDI 2.0 and HID controller support and hardware compatibility
 - A dedicated low-latency mixing engine, beat-grid detection, reliable phase-locked sync, or high-quality time-stretching
 - Windows desktop application and four-deck mode
 
