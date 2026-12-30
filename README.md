@@ -44,3 +44,10 @@ The Android two-deck prototype is actively being developed. The implemented item
 ## License
 
 No license has been selected yet. All rights are reserved unless a license is added.
+
+
+### Pioneer DDJ-200 automatic controller profile
+
+The controller layer now detects a connected device whose reported product/name contains `DDJ-200` and activates the built-in Pioneer DDJ-200 mapping. The profile uses the published MIDI channel layout for the two decks, mixer and performance pads. It maps play/pause, cue, sync, tempo, channel faders, EQ, crossfader, jog movement and performance pads. Unknown controllers continue to use the generic MIDI Learn mappings.
+
+The DDJ-200 profile is based on the official [DDJ-200 MIDI message list](https://downloads.support.alphatheta.com/software_info/dj-controllers/DDJ-200/DDJ-200_MIDI_Message_List_E2.pdf). Hardware testing is still required to fine-tune jog sensitivity and verify the Bluetooth/USB connection path on the target Android device.
