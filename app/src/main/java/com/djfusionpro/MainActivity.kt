@@ -45,6 +45,8 @@ class MainActivity : Activity() {
     private var controllerMidi: ControllerMidi? = null
     private var controllerStatus: TextView? = null
     private var midiLearnTarget: String? = null
+    private var ddj200ProfileActive = false
+    private val ddj200JogTouched = booleanArrayOf(false, false)
     private val midiMappings by lazy { getSharedPreferences("controller_midi_mappings", MODE_PRIVATE) }
     private val pendingPlayers = arrayOfNulls<MediaPlayer>(2)
 
@@ -140,8 +142,17 @@ class MainActivity : Activity() {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         buildInterface()
         controllerMidi = ControllerMidi(this, object : ControllerMidi.Listener {
-            override fun onDevicesChanged(names: List<String>) { controllerStatus?.text = if (names.isEmpty()) "NO MIDI CONTROLLER CONNECTED" else "CONNECTED: " + names.joinToString(" • ") }
-            override fun onMidiMessage(deviceName: String, status: Int, data1: Int, data2: Int) { handleMidiMessage(status, data1, data2) }
+            override fun onDevicesChanged(names: List<String>) {
+                ddj200ProfileActive = names.any { it.contains("DDJ-200", ignoreCase = true) }
+                controllerStatus?.text = when {
+                    names.isEmpty() -> "NO MIDI CONTROLLER CONNECTED"
+                    ddj200ProfileActive -> "PIONEER DDJ-200 DETECTED • AUTO PROFILE ACTIVE"
+                    else -> "CONNECTED: " + names.joinToString(" • ")
+                }
+            }
+            override fun onMidiMessage(deviceName: String, status: Int, data1: Int, data2: Int) {
+                handleMidiMessage(status, data1, data2, deviceName)
+            }
         })
         handler.post(progressTask)
     }
@@ -725,7 +736,11 @@ class MainActivity : Activity() {
         return panel
     }
 
-    private fun handleMidiMessage(statusByte: Int, data1: Int, data2: Int) {
+    private fun handleMidiMessage(statusByte: Int, data1: Int, data2: Int, deviceName: String = "") {
+        if (ddj200ProfileActive && deviceName.contains("DDJ-200", ignoreCase = true)) {
+            handleDdj200Message(statusByte, data1, data2)
+            return
+        }
         val command = statusByte and 0xF0
         val key = command.toString() + ":" + (data1 and 0x7F)
         val target = midiLearnTarget
@@ -766,6 +781,73 @@ class MainActivity : Activity() {
                 listOf("LOW", "MID", "HIGH").forEachIndexed { band, name ->
                     if (mapped("EQ_" + name + "_" + suffix)) setEqBand(deck, band, ((value - 0.5f) * 3000f).roundToInt())
                 }
+            }
+        }
+    }
+
+    // Factory mapping based on AlphaTheta/Pioneer DJ's published DDJ-200 MIDI list.
+    // Deck controls use MIDI channels 1 and 2; mixer controls use channel 7.
+    private fun handleDdj200Message(statusByte: Int, data1: Int, data2: Int) {
+        val command = statusByte and 0xF0
+        val channel = statusByte and 0x0F
+        val noteOn = command == 0x90 && data2 > 0
+        val noteOff = command == 0x80 || (command == 0x90 && data2 == 0)
+        val isCc = command == 0xB0
+        val deck = when (channel) { 0 -> 0; 1 -> 1; else -> -1 }
+        if (deck >= 0 && noteOn) {
+            when (data1) {
+                11 -> toggle(deck)                 // PLAY / PAUSE
+                12 -> players[deck]?.seekTo(cuePositions[deck].toInt()) // CUE
+                92 -> syncDeck(deck)               // BEAT SYNC
+                54 -> ddj200JogTouched[deck] = true // JOG touch
+            }
+        }
+        if (deck >= 0 && noteOff && data1 == 54) ddj200JogTouched[deck] = false
+
+        if (deck >= 0 && isCc) {
+            val value = data2.coerceIn(0, 127) / 127f
+            when (data1) {
+                0 -> { pitchBars[deck]?.progress = (value * 160f).roundToInt(); applyPitch(deck) }
+                7 -> setEqBand(deck, 2, ((value - 0.5f) * 3000f).roundToInt()) // HI
+                11 -> setEqBand(deck, 1, ((value - 0.5f) * 3000f).roundToInt()) // MID
+                15 -> setEqBand(deck, 0, ((value - 0.5f) * 3000f).roundToInt()) // LOW
+                19 -> { channelFaders[deck] = value; applyMix() }
+                33, 34, 35, 41 -> {
+                    // DDJ-200 jog messages are relative: values above/below centre
+                    // represent direction and movement, not an absolute position.
+                    val delta = data2 - 64
+                    val player = players[deck]
+                    if (player != null && delta != 0) {
+                        try {
+                            val sensitivity = if (ddj200JogTouched[deck] || data1 == 34) 85 else 24
+                            player.seekTo((player.currentPosition + delta * sensitivity).coerceIn(0, player.duration).toInt())
+                        } catch (_: Exception) {}
+                    }
+                }
+            }
+        }
+        if (isCc && channel == 6 && data1 == 31) {
+            crossfade = data2.coerceIn(0, 127) / 127f
+            applyMix()
+        }
+        // Performance pads: channels 8/10 are Deck A/B; channels 9/11 are shifted.
+        if (noteOn && (channel == 7 || channel == 9) && data1 in 0..7) {
+            val padDeck = if (channel == 7) 0 else 1
+            triggerDdj200Pad(padDeck, data1)
+        }
+    }
+
+    private fun triggerDdj200Pad(deck: Int, pad: Int) {
+        if (pad in 0..3) {
+            val player = players[deck] ?: return
+            if (hotCues[deck][pad] < 0L) hotCues[deck][pad] = player.currentPosition.toLong()
+            else player.seekTo(hotCues[deck][pad].toInt())
+        } else {
+            when (pad) {
+                4 -> toggleBass(deck)
+                5 -> toggleReverb(deck)
+                6 -> toggleMidiLoop(deck)
+                7 -> keyLock[deck] = !keyLock[deck]
             }
         }
     }
